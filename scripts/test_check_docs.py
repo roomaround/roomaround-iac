@@ -1,7 +1,8 @@
 # Wiki와 계획 검사가 브랜치 오류와 실제 미완료 항목을 구분하는지 검증한다.
 import unittest
+from unittest.mock import patch
 
-from check_docs import REPO, ROOT, check_links, check_plan
+from check_docs import REPO, ROOT, check_links, check_plan, require
 
 
 class DocumentChecks(unittest.TestCase):
@@ -13,11 +14,23 @@ class DocumentChecks(unittest.TestCase):
                 check_links(home, link, pages)
         check_links(home, f"[원본]({REPO}/blob/develop/README.md)", pages)
 
+    def test_task_links(self):
+        guide = ROOT / "docs/tasks/README.md"
+        check_links(guide, "[안내](<../../README.md>)", ROOT / "pages")
+        with self.assertRaises(ValueError):
+            check_links(guide, f"[문서]({REPO}/blob/main/missing.md)", ROOT / "pages")
+
+    def test_shorter_constraint_does_not_match_old_guide(self):
+        with patch("pathlib.Path.read_text", return_value="`Terraform >= 1.14.0, < 2.0.0`"):
+            with self.assertRaisesRegex(ValueError, "README.md"):
+                require("README.md", "`Terraform >= 1.14.0`")
+
     def test_completed_plan(self):
         path = ROOT / "docs/tasks/42/plan.md"
         status = "상태: 완료 · 갱신: 2026-12-12\n"
         check_plan(path, status + "```md\n- [ ] 예시\n```")
-        for item in ("  - [ ] 작업", "* [ ] 작업", "1. [ ] 작업"):
+        check_plan(path, status + "````md\n```md\n- [ ] 예시\n```\n````")
+        for item in ("> - [ ] 작업", "  - [ ] 작업", "* [ ] 작업", "1. [ ] 작업"):
             with self.subTest(item=item), self.assertRaises(ValueError):
                 check_plan(path, status + item)
 

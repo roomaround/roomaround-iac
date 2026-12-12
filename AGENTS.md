@@ -20,6 +20,12 @@ terraform test
 - 실제 plan은 대상 계정, 환경, 리전과 상태 키를 확인한 뒤 실행한다. 요청된 범위에서만 apply, destroy, 상태 변경을 수행한다.
 - 결과를 보고할 때 모의 테스트, 실제 plan, 적용, 서비스 동작을 구분한다.
 
+## 태스크 기록과 Wiki
+
+- 태스크를 시작할 때 [작업 기록 작성법](docs/tasks/README.md)에 따라 `docs/tasks/YYYY-MM-DD-주제.md`에 문제와 완료 조건을 적는다. 구현 중 판단과 실패 사례, 완료 시 검증 결과와 한계를 보완해 같은 변경에 포함한다.
+- 장기 설계 결정은 `docs/decisions/NNNN-주제.md`, 첫 실행이나 프로젝트 구조 변경은 `docs/wiki/Home.md`에도 반영한다. Wiki의 자동 생성 페이지를 직접 편집하지 않는다.
+- `python3 scripts/render_wiki.py "$(mktemp -d)"`로 생성을 검증한다. 게시를 요청받은 경우 `main` 반영 뒤 Publish Wiki 실행 결과와 게시 페이지를 확인한다.
+
 ## Code Review Rules
 
 - 삭제·교체와 데이터 보존, IAM 권한 확대, 인터넷 공개, 환경 간 상태 충돌을 우선 확인한다.

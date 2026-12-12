@@ -1,5 +1,7 @@
 # 방방곳곳 인프라
 
+[처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-iac/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-iac/wiki/Records) · [작업 기록 작성법](docs/tasks/README.md)
+
 [![Verify](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml)
 
 [방방곳곳 API](https://github.com/roomaround/roomaround-be)의 AWS 인프라를 Terraform으로 관리합니다. 현재 구성은 공급자 버전, 대상 계정과 환경 입력, 공통 태그 및 테스트를 포함합니다. AWS 리소스, 원격 상태 저장소, 배포 워크플로는 아직 구성하지 않았습니다.

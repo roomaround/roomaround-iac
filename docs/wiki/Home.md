@@ -29,4 +29,8 @@ terraform test
 
 `environment` 값은 리소스 태그에 쓰입니다. 이 값만 바꿔서는 Terraform 상태가 분리되지 않습니다. 대상 계정, 리전, 환경별 상태 키와 적용 권한을 따로 확인하세요. 공개 PR에는 상태 파일이나 plan 원문을 첨부하지 않습니다.
 
+## 4. 첫 변경 제출하기
+
+[기여 가이드](https://github.com/roomaround/roomaround-iac/blob/main/CONTRIBUTING.md)에서 작업 유형을 확인하고 이 저장소의 이슈 번호로 브랜치를 만듭니다. 예를 들어 이슈 #42의 새 기능은 `feat/42`에서 작업합니다. 여러 단계로 진행한다면 [계획 예시](https://github.com/roomaround/roomaround-iac/blob/main/docs/tasks/1/plan.md)를 참고하세요.
+
 [설계 결정과 작업 기록](https://github.com/roomaround/roomaround-iac/wiki/Records) · [작업 기록 작성법](https://github.com/roomaround/roomaround-iac/tree/main/docs/tasks) · [CI 결과](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-iac/blob/main/docs/wiki/Home.md)

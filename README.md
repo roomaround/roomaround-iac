@@ -1,6 +1,6 @@
 # 방방곳곳 인프라
 
-[처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-iac/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-iac/wiki/Records) · [작업 기록 작성법](docs/tasks/README.md)
+[처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-iac/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-iac/wiki/Records) · [기여 가이드](CONTRIBUTING.md) · [작업 기록 작성법](docs/tasks/README.md)
 
 [![Verify](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml)
 
@@ -8,7 +8,7 @@
 
 ## AWS 접근 없이 검증하기
 
-Terraform 1.14 이상 2.0 미만을 사용합니다. CI 버전은 1.14.1입니다. 첫 초기화에는 공급자를 다운로드할 네트워크 연결이 필요합니다.
+`Terraform >= 1.14.0, < 2.0.0`을 사용합니다. CI 버전은 1.14.1입니다. 첫 초기화에는 공급자를 다운로드할 네트워크 연결이 필요합니다.
 
 ```sh
 terraform fmt -check -recursive

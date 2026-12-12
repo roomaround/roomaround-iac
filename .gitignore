@@ -16,3 +16,4 @@ terraform.rc
 *.key
 .idea/
 .DS_Store
+.venv-docs/

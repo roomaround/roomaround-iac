@@ -2,9 +2,11 @@
 
 [방방곳곳 API 서버](https://github.com/roomaround/roomaround-be/wiki)가 사용할 AWS 인프라를 Terraform으로 관리합니다. 처음 합류했다면 AWS 계정에 연결하기 전에 로컬 검증부터 실행하세요. 초기 구성에는 공급자와 입력 검증만 있으며 실제 리소스와 원격 상태 저장소는 아직 없습니다.
 
+이 Wiki는 [개발 브랜치](https://github.com/roomaround/roomaround-iac/tree/develop) 기준입니다. 운영 반영 이력은 [릴리즈](https://github.com/roomaround/roomaround-iac/releases)에서 확인하세요.
+
 ## 1. AWS 자격 증명 없이 검증하기
 
-Terraform 1.14 이상 2.0 미만을 준비합니다. 첫 초기화에는 공급자를 다운로드할 네트워크 연결이 필요합니다.
+`Terraform >= 1.14.0, < 2.0.0`을 준비합니다. 첫 초기화에는 공급자를 다운로드할 네트워크 연결이 필요합니다.
 
 ```sh
 git clone https://github.com/roomaround/roomaround-iac.git
@@ -15,18 +17,22 @@ terraform validate
 terraform test
 ```
 
-[모의 테스트](https://github.com/roomaround/roomaround-iac/blob/main/tests/inputs.tftest.hcl)는 기본 서울 리전과 잘못된 계정 번호·환경 입력 거부를 확인합니다. 테스트 통과만으로 AWS 권한이나 리소스 생성 가능 여부는 알 수 없습니다.
+[모의 테스트](https://github.com/roomaround/roomaround-iac/blob/develop/tests/inputs.tftest.hcl)는 기본 서울 리전과 잘못된 계정 번호·환경 입력 거부를 확인합니다. 테스트 통과만으로 AWS 권한이나 리소스 생성 가능 여부는 알 수 없습니다.
 
 ## 2. 변경할 파일 찾기
 
 | 작업 | 먼저 읽을 곳 |
 | --- | --- |
-| 공급자 버전과 플랫폼 변경 | [버전 제약](https://github.com/roomaround/roomaround-iac/blob/main/versions.tf)과 [Linux 체크섬 실패 사례](https://github.com/roomaround/roomaround-iac/blob/main/docs/tasks/2026-12-12-provider-checksums.md) |
-| 계정 제한, 공통 태그, 환경 입력 변경 | [AWS 공급자](https://github.com/roomaround/roomaround-iac/blob/main/providers.tf)와 [변수 검증](https://github.com/roomaround/roomaround-iac/blob/main/variables.tf) |
-| 실제 AWS 리소스 추가 | [첫 리소스 도입 가이드](https://github.com/roomaround/roomaround-iac/blob/main/docs/operations.md)와 [ADR 0001](https://github.com/roomaround/roomaround-iac/wiki/ADR-0001) |
+| 공급자 버전과 플랫폼 변경 | [버전 제약](https://github.com/roomaround/roomaround-iac/blob/develop/versions.tf)과 [Linux 체크섬 실패 사례](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/2026-12-12-provider-checksums.md) |
+| 계정 제한, 공통 태그, 환경 입력 변경 | [AWS 공급자](https://github.com/roomaround/roomaround-iac/blob/develop/providers.tf)와 [변수 검증](https://github.com/roomaround/roomaround-iac/blob/develop/variables.tf) |
+| 실제 AWS 리소스 추가 | [첫 리소스 도입 가이드](https://github.com/roomaround/roomaround-iac/blob/develop/docs/operations.md)와 [ADR 0001](https://github.com/roomaround/roomaround-iac/wiki/ADR-0001) |
 
 ## 3. 실제 환경에 접근하기 전
 
 `environment` 값은 리소스 태그에 쓰입니다. 이 값만 바꿔서는 Terraform 상태가 분리되지 않습니다. 대상 계정, 리전, 환경별 상태 키와 적용 권한을 따로 확인하세요. 공개 PR에는 상태 파일이나 plan 원문을 첨부하지 않습니다.
 
-[설계 결정과 작업 기록](https://github.com/roomaround/roomaround-iac/wiki/Records) · [작업 기록 작성법](https://github.com/roomaround/roomaround-iac/tree/main/docs/tasks) · [CI 결과](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-iac/blob/main/docs/wiki/Home.md)
+## 4. 첫 변경 제출하기
+
+[기여 가이드](https://github.com/roomaround/roomaround-iac/blob/develop/CONTRIBUTING.md)에서 작업 유형을 확인하고 이 저장소의 이슈 번호로 브랜치를 만듭니다. 예를 들어 이슈 #42의 새 기능은 `feat/42`에서 작업합니다. 복잡한 변경은 [인수 조건](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/1/spec.md)부터 정하고, 여러 단계로 진행한다면 [계획 예시](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/1/plan.md)를 참고하세요.
+
+[설계 결정과 작업 기록](https://github.com/roomaround/roomaround-iac/wiki/Records) · [작업 기록 작성법](https://github.com/roomaround/roomaround-iac/tree/develop/docs/tasks) · [CI 결과](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-iac/blob/develop/docs/wiki/Home.md)

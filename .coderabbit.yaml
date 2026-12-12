@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+reviews:
+  profile: chill
+  path_instructions:
+    - path: "**/*.tf"
+      instructions: "리소스 교체나 삭제, 공개 접근, IAM 권한 확대, 상태 분리와 비용 영향을 확인하세요. 실제 plan이 없으면 예상과 관측을 구분하세요."
+    - path: ".github/workflows/**"
+      instructions: "외부 PR 코드가 쓰기 토큰이나 클라우드 자격 증명에 접근할 수 있는지 확인하세요."

@@ -52,9 +52,16 @@ Terraform 실행 계획 원문과 저장된 plan 파일은 공개하지 않는�
 
 ## 문서 검사
 
-Python 3.9 이상으로 저장소 루트에서 `python3 -B scripts/check_docs.py`를 실행한다. CI와 Wiki 게시 전에도 같은 검사를 실행한다.
+Python 3.11 이상으로 저장소 루트에서 실행한다. CI와 Wiki 게시 전에도 같은 해시로 고정한 Markdown 파서를 사용한다.
 
-- 문서 제목과 경로, 저장소 내부 파일 링크, 생성하는 Wiki 목록과 ADR 링크를 확인한다. 저장소 파일은 상대 경로나 `develop` 링크로 연결한다. 외부 사이트는 호출하지 않는다.
+```sh
+python3 -m venv .venv-docs
+.venv-docs/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-docs.txt
+.venv-docs/bin/python -B scripts/test_check_docs.py
+.venv-docs/bin/python -B scripts/check_docs.py
+```
+
+- 문서 제목과 경로, 저장소 내부 파일 링크, 생성하는 Wiki 목록과 ADR 링크를 확인한다. 저장소 파일은 상대 경로나 `develop` 링크로 연결한다. 검사는 현재 체크아웃의 파일을 기준으로 한다. 실제 원격 브랜치, 과거 커밋 SHA에 고정한 증빙과 외부 사이트는 조회하지 않는다.
 - 진행 중인 계획이 30일 동안 갱신되지 않으면 검사 시 경고한다. 완료된 계획에 미완료 항목이 남으면 실패한다.
 - Terraform 버전 제약과 CI 버전을 설정에 대조한다. 입력 계약은 [모의 테스트](../../tests/inputs.tftest.hcl)가 검사한다.
 

@@ -22,6 +22,12 @@
 
 ## 공급자 갱신
 
-버전 변경이 목적일 때만 `terraform init -backend=false -upgrade`를 실행한다. 잠금 파일의 공급자와 버전 차이를 확인하고 [검증 명령](../README.md)을 다시 실행한다.
+버전 변경이 목적일 때만 `terraform init -backend=false -upgrade`를 실행한다. 공급자가 바뀌면 아래 명령으로 CI와 로컬 환경의 서명된 배포본을 확인하고 플랫폼별 체크섬을 기록한다. Linux 체크섬을 빠뜨리면 macOS에서 성공한 구성이 읽기 전용 잠금 파일을 사용하는 CI에서 실패할 수 있다.
+
+```sh
+terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64 -platform=windows_amd64
+```
+
+잠금 파일의 공급자와 버전 차이를 확인하고 [검증 명령](../README.md)을 다시 실행한다.
 
 [HashiCorp 스타일 가이드](https://developer.hashicorp.com/terraform/language/style), [S3 백엔드 설정](https://developer.hashicorp.com/terraform/language/backend/s3), [잠금 파일 관리](https://developer.hashicorp.com/terraform/language/files/dependency-lock)를 참고한다.

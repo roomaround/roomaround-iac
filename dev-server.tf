@@ -20,6 +20,7 @@ module "dev_server" {
   source   = "./modules/dev-server"
   for_each = var.dev_server == null ? {} : { dev = var.dev_server }
 
-  ami_id        = each.value.ami_id
-  instance_type = each.value.instance_type
+  alarm_topic_arn = var.dev_alarm_topic_arn
+  ami_id          = each.value.ami_id
+  instance_type   = each.value.instance_type
 }

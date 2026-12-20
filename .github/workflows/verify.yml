@@ -30,6 +30,7 @@ jobs:
         with:
           terraform_version: '1.14.1'
           terraform_wrapper: false
+      - run: python3 -B scripts/test_runtime.py
       - run: python3 -B scripts/test_init_state.py
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false -lockfile=readonly

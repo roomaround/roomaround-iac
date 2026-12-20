@@ -21,7 +21,7 @@ data "aws_iam_openid_connect_provider" "github" {
 }
 
 resource "aws_iam_role" "actions" {
-  for_each = toset(["publish", "deploy"])
+  for_each = toset(var.runtime_account_id == null ? ["publish", "deploy"] : ["publish", "deploy", "migrate"])
   name     = "roomaround-dev-${each.key}"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

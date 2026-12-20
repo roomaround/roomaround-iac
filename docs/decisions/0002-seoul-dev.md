@@ -14,13 +14,21 @@ t4g.micro와 t3.micro는 모두 2 vCPU, 1 GiB다. [서울 요금과 ARM64 검증
 - GitHub Actions에서 검증한 커밋을 한 번 빌드하고 ECR에 게시한다. SSM을 통해 다이제스트로 내려받아 Docker Compose로 실행한다. 호스트 빌드와 신구 JVM 동시 실행은 피한다. 이행과 서버는 순차 실행하며 서버에는 앱 계정만 전달한다.
 - 앱 컨테이너 한도 512 MiB, JVM 힙 최대 256 MiB에서 시작한다. OS, 컨테이너 런타임, Caddy, SSM과 CloudWatch의 여유를 함께 측정한다. [CPU 크레딧은 Standard](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-standard-mode.html)로 명시한다. 잔액이 떨어지면 기동과 응답이 느려질 수 있다. 앱 기동 후 첫 health 성공까지 대기 한도는 180초로 시험하고 크레딧 잔액이 낮은 실제 서버에서 재측정한다. 프로세스가 종료되면 즉시 실패로 처리한다.
 
-## 권한과 비용 통제
+## 공유 계정에서의 권한과 비용 통제
+
+기존 AWS 계정 안에 방방곳곳 전용 VPC, 서버와 EIP를 둔다. 다른 프로젝트의 역할, 비밀 경로, 네트워크와 상태를 사용하지 않는다. 전용 임시 자격 증명 프로필로 접근하고 상태 버킷과 키, IAM 역할, 파라미터 경로와 ECR 저장소를 분리한다. 같은 계정에서는 계정 번호 검증만으로 다른 프로젝트 변경을 막을 수 없다. 역할의 리소스 범위를 제한하고 허용된 프로젝트 밖의 변경이 거부되는지 확인한다.
 
 1. 실제 접근 전에 계정 소유자가 대상 계정, 작업 역할, 상태 버킷 소유자와 비용 알림 수신자를 비공개로 확인한다. 작업자는 MFA를 거친 연동 로그인과 [임시 자격 증명](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html)을 사용한다. 장기 액세스 키나 SSH 키를 배포하지 않는다.
 2. 명시한 프로필에서 STS 호출자의 계정과 역할을 승인 목록에 대조한다. 백엔드 초기화 전에 상태 계정, 버킷 소유자, dev 키와 전용 초기화 디렉터리를 확인한다. 공급자의 허용 계정, dev 환경과 서울 리전을 별도로 확인한다. 누락·불일치 또는 소유권이 불분명한 기존 상태가 있으면 중단한다. [상태와 변경 절차](https://github.com/roomaround/roomaround-iac/blob/develop/docs/operations.md)를 따른다.
-3. 조회·계획과 승인 후 적용 역할을 분리한다. 공개 PR에는 AWS 권한을 주지 않는다. 배포용 OIDC는 수신자와 저장소의 develop 또는 보호 환경으로 제한한다. ECR 게시와 지정 서버의 승인된 SSM 문서 실행을 분리한다. 어느 쪽에도 인프라 변경이나 임의 셸 권한을 주지 않는다.
+3. 조회·계획과 승인 후 적용 역할을 분리한다. 공개 PR에는 AWS 권한을 주지 않는다. 계정에 같은 GitHub OIDC 제공자가 있으면 발급자와 수신자를 검증한 뒤 읽기 전용으로 참조한다. 공유 제공자를 이 상태에서 생성·변경·삭제하지 않는다. 방방곳곳 역할의 신뢰 정책은 수신자와 저장소의 develop 또는 보호 환경으로 제한한다. ECR 게시와 지정 서버의 승인된 SSM 문서 실행을 분리한다. 어느 쪽에도 인프라 변경이나 임의 셸 권한을 주지 않는다.
 4. 호스트에는 IMDSv2를 강제하고 컨테이너의 메타데이터 접근을 차단한다. 호스트 역할은 ECR 읽기, SSM 관리, 필요한 앱 설정 읽기와 관측 전송으로 한정한다. 이행 비밀은 별도 실행 역할만 읽는다. 비밀 관리 담당자가 Parameter Store의 환경별 SecureString을 등록·교체하고 복구를 확인한다. 값은 Terraform과 로그에 남기지 않는다.
-5. 월 20달러를 초기 알림 기준으로 제안한다. 실제 50·80·100%와 예측 100%에서 알리고 비용 담당자가 상위 사용 항목을 확인한다. [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html)는 반영이 지연될 수 있다. 자동 중지는 하지 않는다. 증설 전에는 예산도 다시 정한다.
+
+### 월 첫 비용 알림
+
+매월 방방곳곳의 실제 비용이 0 USD를 초과하면 권한·비밀 관리 담당자에게 이메일을 보낸다. [알림 조건](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Notification.html)은 `ACTUAL`, `ABSOLUTE_VALUE`, `GREATER_THAN`, 임계값 `0`이다. 크레딧과 환불로 사용료가 가려지지 않도록 비용 포함 기준을 설정한다. 자동 중지는 하지 않는다.
+
+- 첫 유료 리소스를 만들기 전에 [비용 할당 태그](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html) 활성화 범위와 메일 수신 주소를 비공개로 확인한다. 계정 단위 설정 변경은 별도 승인을 받는다. [리소스 태그 필터](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create-filters.html)로 `Project=roomaround`에 한정한다. 기존 서비스 지출로 먼저 발송되는 계정 전체 알림은 사용하지 않는다.
+- [AWS Budgets의 실제 비용 알림](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)은 이 기준에서 한 달에 한 번만 발송되며 청구 데이터 반영이 늦을 수 있다. 태그 미지원 항목과 미분류 비용은 누락될 수 있다. 생성 전 태그 적용 계획을 대조하고 첫 청구 이후 비용 분류와 메일 수신을 확인한다. [#11](https://github.com/roomaround/roomaround-iac/issues/11)의 비용 알림 준비는 첫 유료 작업보다 앞당긴다.
 
 ## 장애와 재검토
 

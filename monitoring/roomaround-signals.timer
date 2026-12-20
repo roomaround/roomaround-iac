@@ -1,0 +1,9 @@
+[Unit]
+Description=Sample Roomaround dev once per minute
+
+[Timer]
+OnCalendar=*-*-* *:*:05
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

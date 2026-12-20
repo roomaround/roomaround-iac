@@ -1,0 +1,12 @@
+[Unit]
+Description=Roomaround dev signals
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /opt/roomaround/signals.py
+TimeoutStartSec=55
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+Environment=AWS_MAX_ATTEMPTS=1

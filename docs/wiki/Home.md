@@ -1,6 +1,6 @@
 # 방방곳곳 인프라
 
-[방방곳곳 API 서버](https://github.com/roomaround/roomaround-be/wiki)가 사용할 AWS 인프라를 Terraform으로 관리합니다. 처음 합류했다면 AWS 계정에 연결하기 전에 로컬 검증부터 실행하세요. 초기 구성에는 공급자와 입력 검증만 있으며 실제 리소스와 원격 상태 저장소는 아직 없습니다.
+[방방곳곳 API 서버](https://github.com/roomaround/roomaround-be/wiki)가 사용할 AWS 인프라를 Terraform으로 관리합니다. 처음 합류했다면 AWS 계정에 연결하기 전에 로컬 검증부터 실행하세요. 앱 루트는 환경별 S3 상태와 잠금 파일을 사용합니다. 개발 역할과 상태 버킷은 각각 별도 루트로 관리합니다. [초기화와 복구 절차](https://github.com/roomaround/roomaround-iac/blob/develop/docs/operations.md)와 [ADR 0003](https://github.com/roomaround/roomaround-iac/wiki/ADR-0003)을 확인하세요.
 
 이 Wiki는 [개발 브랜치](https://github.com/roomaround/roomaround-iac/tree/develop) 기준입니다. 운영 반영 이력은 [릴리즈](https://github.com/roomaround/roomaround-iac/releases)에서 확인하세요.
 
@@ -15,6 +15,13 @@ terraform fmt -check -recursive
 terraform init -backend=false -input=false -lockfile=readonly
 terraform validate
 terraform test
+terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
+terraform -chdir=bootstrap validate
+terraform -chdir=bootstrap test
+terraform -chdir=access init -backend=false -input=false -lockfile=readonly
+terraform -chdir=access validate
+terraform -chdir=access test
+python3 -B scripts/test_init_state.py
 ```
 
 [모의 테스트](https://github.com/roomaround/roomaround-iac/blob/develop/tests/inputs.tftest.hcl)는 기본 서울 리전과 잘못된 계정 번호·환경 입력 거부를 확인합니다. 테스트 통과만으로 AWS 권한이나 리소스 생성 가능 여부는 알 수 없습니다.

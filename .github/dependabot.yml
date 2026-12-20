@@ -6,7 +6,7 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: terraform
-    directory: /
+    directories: ["/", "/bootstrap", "/access"]
     assignees: [pp8817]
     schedule:
       interval: weekly

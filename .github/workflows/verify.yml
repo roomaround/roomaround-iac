@@ -30,7 +30,14 @@ jobs:
         with:
           terraform_version: '1.14.1'
           terraform_wrapper: false
+      - run: python3 -B scripts/test_init_state.py
       - run: terraform fmt -check -recursive
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
       - run: terraform test
+      - run: terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=bootstrap validate
+      - run: terraform -chdir=bootstrap test
+      - run: terraform -chdir=access init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=access validate
+      - run: terraform -chdir=access test

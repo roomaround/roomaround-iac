@@ -2,9 +2,10 @@
 variable "dev_delivery" {
   description = "GitHub 소유자와 저장소 숫자 ID. 서버 교체 전에 instance_id만 생략하면 읽기와 배포를 중지한다."
   type = object({
-    owner_id      = string
-    repository_id = string
-    instance_id   = optional(string)
+    owner_id       = string
+    repository_id  = string
+    instance_id    = optional(string)
+    runtime_access = optional(bool, false)
   })
   default = null
   validation {
@@ -22,7 +23,8 @@ module "dev_delivery" {
   source   = "./modules/dev-delivery"
   for_each = var.dev_delivery == null ? {} : { dev = var.dev_delivery }
 
-  owner_id      = each.value.owner_id
-  repository_id = each.value.repository_id
-  instance_id   = each.value.instance_id
+  owner_id           = each.value.owner_id
+  repository_id      = each.value.repository_id
+  instance_id        = each.value.instance_id
+  runtime_account_id = each.value.runtime_access && each.value.instance_id != null ? var.aws_account_id : null
 }

@@ -102,6 +102,37 @@ run "roles" {
   }
 }
 
+run "runtime_credentials" {
+  module {
+    source = "./modules/dev-delivery"
+  }
+  variables {
+    owner_id           = "1"
+    repository_id      = "2"
+    instance_id        = "i-00000000000000000"
+    runtime_account_id = "000000000000"
+  }
+  assert {
+    condition = (
+      length(aws_iam_role_policy.runtime) == 2 &&
+      alltrue([for scope, grant in aws_iam_role_policy.runtime :
+        grant.role == "roomaround-dev-${scope}" &&
+        one(jsondecode(grant.policy).Statement) == merge({
+          Effect   = "Allow"
+          Action   = "ssm:GetParameter"
+          Resource = "arn:aws:ssm:ap-northeast-2:000000000000:parameter/roomaround/dev/${scope}/config"
+          }, scope == "api" ? {
+          Condition = { ArnEquals = {
+            "ec2:SourceInstanceArn" = "arn:aws:ec2:ap-northeast-2:000000000000:instance/i-00000000000000000"
+          } }
+        } : {})
+      ]) &&
+      jsondecode(aws_iam_role.actions["migrate"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:job_workflow_ref"] == "roomaround/roomaround-be/.github/workflows/migrate-dev.yml@refs/heads/develop"
+    )
+    error_message = "앱과 이행의 조회 범위와 워크플로가 섞였습니다."
+  }
+}
+
 run "reject_wrong_audience" {
   command = plan
   module {
@@ -134,6 +165,7 @@ run "detach_host_before_replacement" {
       length(data.aws_instance.api) == 0 &&
       length(aws_iam_role_policy.deploy) == 0 &&
       length(aws_iam_role_policy.pull) == 0 &&
+      length(aws_iam_role_policy.runtime) == 0 && !contains(keys(aws_iam_role.actions), "migrate") &&
       aws_ecr_repository.api.name == "roomaround-dev-api"
     )
     error_message = "유실된 서버를 조회하지 않고 배포를 중지하고 저장소를 유지해야 합니다."

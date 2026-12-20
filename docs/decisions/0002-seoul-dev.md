@@ -27,7 +27,8 @@ t4g.micro와 t3.micro는 모두 2 vCPU, 1 GiB다. [서울 요금과 ARM64 검증
 
 매월 방방곳곳의 실제 비용이 0 USD를 초과하면 권한·비밀 관리 담당자에게 이메일을 보낸다. [알림 조건](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Notification.html)은 `ACTUAL`, `ABSOLUTE_VALUE`, `GREATER_THAN`, 임계값 `0`이다. 크레딧과 환불로 사용료가 가려지지 않도록 비용 포함 기준을 설정한다. 자동 중지는 하지 않는다.
 
-- 첫 유료 리소스를 만들기 전에 [비용 할당 태그](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html) 활성화 범위와 메일 수신 주소를 비공개로 확인한다. 계정 단위 설정 변경은 별도 승인을 받는다. [리소스 태그 필터](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create-filters.html)로 `Project=roomaround`에 한정한다. 기존 서비스 지출로 먼저 발송되는 계정 전체 알림은 사용하지 않는다.
+- 먼저 메일 수신 주소를 비공개로 확인하고 계정 단위 변경 승인을 받는다. [비용 할당 태그](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html) 목록에 `Project`가 없으면 승인된 비과금 리소스에 먼저 태그를 붙인다. 키가 목록에 나타나기까지 최대 24시간 걸릴 수 있다.
+- `Project`를 활성화하고 비용 데이터 갱신을 확인한 뒤 첫 유료 작업을 시작한다. 활성화 후 보고서 반영에도 최대 24시간이 걸릴 수 있다. 활성화 전 비용이 자동으로 분류된다고 가정하지 않는다. [리소스 태그 필터](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-create-filters.html)로 `Project=roomaround`에 한정한다. 기존 서비스 지출로 먼저 발송되는 계정 전체 알림은 사용하지 않는다.
 - [AWS Budgets의 실제 비용 알림](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)은 이 기준에서 한 달에 한 번만 발송되며 청구 데이터 반영이 늦을 수 있다. 태그 미지원 항목과 미분류 비용은 누락될 수 있다. 생성 전 태그 적용 계획을 대조하고 첫 청구 이후 비용 분류와 메일 수신을 확인한다. [#11](https://github.com/roomaround/roomaround-iac/issues/11)의 비용 알림 준비는 첫 유료 작업보다 앞당긴다.
 
 ## 장애와 재검토

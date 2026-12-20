@@ -23,6 +23,7 @@ terraform test
 
 | 작업 | 먼저 읽을 곳 |
 | --- | --- |
+| 개발 서버 기동과 복구 | [EC2 준비와 교체](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/7/design.md) |
 | 공급자 버전과 플랫폼 변경 | [버전 제약](https://github.com/roomaround/roomaround-iac/blob/develop/versions.tf)과 [Linux 체크섬 실패 사례](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/2026-12-12-provider-checksums.md) |
 | 계정 제한, 공통 태그, 환경 입력 변경 | [AWS 공급자](https://github.com/roomaround/roomaround-iac/blob/develop/providers.tf)와 [변수 검증](https://github.com/roomaround/roomaround-iac/blob/develop/variables.tf) |
 | 실제 AWS 리소스 추가 | [첫 리소스 도입 가이드](https://github.com/roomaround/roomaround-iac/blob/develop/docs/operations.md)와 [ADR 0001](https://github.com/roomaround/roomaround-iac/wiki/ADR-0001) |

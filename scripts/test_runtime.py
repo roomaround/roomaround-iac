@@ -83,10 +83,13 @@ class Runtime(unittest.TestCase):
         self.role = "migrate"
         del self.config["auth"]
         self.config["username"] = "migration.test"
-        runtime.execute("migrate", ACCOUNT, "migration.test", "1")
+        runtime.execute("migrate", ACCOUNT, "migration.test", "1", "ready")
+        self.assertEqual(["/opt/roomaround/scripts/dev_db.sh", "ready"], self.run_command.call_args.args[0])
         self.assertEqual({"PATH", "FLYWAY_URL", "FLYWAY_USER", "FLYWAY_PASSWORD"},
                          set(self.run_command.call_args.kwargs["env"]))
         self.assertNotIn("FLYWAY_PASSWORD", runtime.os.environ)
+        with patch.dict(runtime.os.environ, {}, clear=True), self.assertRaises(ValueError):
+            runtime.execute("migrate", ACCOUNT, "migration.test", "1", "migrate")
         url = self.run_command.call_args.kwargs["env"]["FLYWAY_URL"]
         self.assertIn("sslmode=verify-full&sslrootcert=/opt/roomaround/db-ca.crt", url)
         self.assertIn("currentSchema=roomaround", url)

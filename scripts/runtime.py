@@ -103,9 +103,14 @@ def restart(values, image, hostname):
 
 def execute(scope, account, user, version, *args):
     if scope == "migrate":
-        require(not args)
+        require(len(args) == 1 and args[0] in ("check", "ready", "migrate"))
         values = fetch(scope, account, user, version)
-        subprocess.run(["/usr/local/bin/flyway", "migrate"], check=True, capture_output=True,
+        if args[0] == "migrate":
+            for key, expected in (("APPROVED_TARGET", "V5"), ("RESTORE_POINT", "confirmed"),
+                                  ("LEGACY_WRITERS", "stopped")):
+                require(os.environ.get(key) == expected)
+                values[key] = expected
+        subprocess.run([str(ROOT / "scripts/dev_db.sh"), args[0]], check=True, capture_output=True,
                        env={"PATH": PATH, **values}, cwd=ROOT, timeout=600)
         return
     require(scope == "api" and len(args) in (2, 4))

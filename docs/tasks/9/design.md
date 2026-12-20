@@ -13,6 +13,6 @@
 ## 실행 계약
 
 - [실행 도구](../../../scripts/runtime.py)는 AWS CLI v2와 신뢰하는 관리자 소유의 /opt/roomaround를 전제로 한다. AWS CLI 디버그와 이력, 셸 추적은 끈다. 계정과 사용자 인자는 비공개 설정에서 읽는다. [버전 선택](https://docs.aws.amazon.com/cli/latest/reference/ssm/get-parameter.html)은 양의 정수만 사용한다.
-- 이행 작업에서 `python3 -B scripts/runtime.py migrate "$ACCOUNT" "$MIGRATION_USER" "$VERSION"`을 실행한다. 백엔드 #24에서 고정한 /usr/local/bin/flyway와 검토한 SQL을 준비한다. 자식 프로세스 종료 후 임시 실행기를 폐기한다. 이력과 체크섬을 검증하고 실패하면 배포를 중단한다.
+- 이행 작업에서 `python3 -B scripts/runtime.py migrate "$ACCOUNT" "$MIGRATION_USER" "$VERSION" ready`를 실행한다. 백엔드 #24의 scripts/dev_db.sh, 검증한 JAR과 같은 커밋의 SQL 및 Java 21을 준비한다. check는 사전 검사, ready는 이행 완료 검사다. 별도 승인한 migrate에만 APPROVED_TARGET=V5, RESTORE_POINT=confirmed, LEGACY_WRITERS=stopped를 전달한다. 자식 프로세스 종료 후 임시 실행기를 폐기한다. 이력과 체크섬을 검증하고 실패하면 배포를 중단한다.
 - API는 #10과 같은 프로젝트에서 관리자 소유 compose.api.yaml, compose.edge.yaml, [compose.tls.yaml](../../../edge/compose.tls.yaml), start.sh, Caddyfile과 미리 받은 ECR 이미지를 사용한다. `python3 -B scripts/runtime.py api "$ACCOUNT" "$APP_USER" "$VERSION" "$DIGEST" "$ROOMAROUND_HOST" "$LAST_GOOD" "$PREVIOUS_APP_USER"`으로 새 설정과 기존 설정을 먼저 검증한다. 최초 실행만 마지막 두 인자를 생략한다. 암호를 바꿀 때에는 승인된 두 앱 역할을 따로 준비하고 이행 역할은 허용하지 않는다. 호스트 이름은 실제 Caddy 설정과 일치해야 한다. 호스트의 /run은 tmpfs여야 한다. Docker 관리자에게 환경변수가 보이므로 inspect 원문과 compose config를 출력하지 않는다.
 - 설정 교체 때는 이미지와 DB 스키마를 유지한다. 기존 계정이 여전히 유효할 때 이전 설정으로 재생성할 수 있다. 오류 시 이전 버전으로 복원해도 배포는 실패로 처리한다. 둘 다 실패하면 외부 연결을 차단하고 DB 암호와 설정을 맞춘 뒤 재시도한다. 정상 확인 후에만 이전 자격 증명을 폐기한다. 새 이미지 배포 실패 시에는 별도로 이전 다이제스트와 호환되는 설정으로 실행한다.

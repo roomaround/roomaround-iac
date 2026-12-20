@@ -1,0 +1,48 @@
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+	log {
+		exclude http.log.error http.log.access
+	}
+}
+
+http:// {
+	@approved host {$ROOMAROUND_HOST}
+	redir @approved https://{$ROOMAROUND_HOST}{uri} 308
+	respond 421
+}
+
+{$ROOMAROUND_HOST} {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+	log_append request_id {http.request.uuid}
+	header >X-Request-ID {http.request.uuid}
+
+	@api {
+		path /api/v1/*
+		expression `{http.request.orig_uri}.matches('^/api/v1/[a-zA-Z0-9_/-]+([?].*)?$')`
+	}
+	handle @api {
+		reverse_proxy api:8080 {
+			header_up -Forwarded
+			header_up -X-Real-IP
+			header_up X-Request-ID {http.request.uuid}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

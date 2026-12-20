@@ -4,7 +4,7 @@
 
 [![Verify](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml)
 
-[방방곳곳 API](https://github.com/roomaround/roomaround-be)의 AWS 인프라를 Terraform으로 관리합니다. 현재 구성은 공급자 버전, 대상 계정과 환경 입력, 공통 태그 및 테스트를 포함합니다. AWS 리소스, 원격 상태 저장소, 배포 워크플로는 아직 구성하지 않았습니다.
+[방방곳곳 API](https://github.com/roomaround/roomaround-be)의 AWS 인프라를 Terraform으로 관리합니다. 앱 루트와 [상태 버킷 관리](bootstrap/main.tf)를 분리합니다. [S3 백엔드](backend.tf)와 초기화 절차를 포함하며 실제 계정 적용 여부는 [작업 기록](docs/tasks/6/plan.md)에서 확인하세요.
 
 ## AWS 접근 없이 검증하기
 
@@ -15,9 +15,13 @@ terraform fmt -check -recursive
 terraform init -backend=false -input=false -lockfile=readonly
 terraform validate
 terraform test
+terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
+terraform -chdir=bootstrap validate
+terraform -chdir=bootstrap test
+python3 -B scripts/test_init_state.py
 ```
 
-[테스트](tests/inputs.tftest.hcl)는 AWS 공급자를 모의 객체로 대체하고 기본 리전, 잘못된 계정 번호, 지원하지 않는 환경 이름을 확인합니다. 실제 계정 일치 여부나 IAM 권한은 검사하지 않습니다.
+[테스트](tests/inputs.tftest.hcl)는 AWS 공급자를 모의 객체로 대체하고 환경과 실행 역할을 대조합니다. [버킷 테스트](bootstrap/tests/state.tftest.hcl)와 [로컬 경합·복구 실험](docs/tasks/6/plan.md)도 참고하세요. 실제 계정 일치 여부나 IAM 권한은 검사하지 않습니다.
 
 ## 설정 위치
 

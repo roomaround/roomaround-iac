@@ -2,7 +2,7 @@
 
 ## 범위와 실행
 
-- 저장소 루트가 Terraform 실행 위치다. [README](README.md)에서 현재 구성과 [첫 리소스 도입 가이드](docs/operations.md)에서 실제 AWS 작업의 전제 조건을 확인한다.
+- 앱은 저장소 루트에서, 상태 버킷은 별도 bootstrap 루트에서 실행한다. [README](README.md)에서 현재 구성과 [첫 리소스 도입 가이드](docs/operations.md)에서 실제 AWS 작업의 전제 조건을 확인한다.
 - 공개 저장소다. 실제 계정 번호, 키, 인증 정보, 상태, 변수 파일과 저장된 plan을 커밋하거나 PR에 붙이지 않는다.
 - [협업 규칙](CONTRIBUTING.md)을 따른다. 해당 저장소의 GitHub 이슈를 확인하고 일반 작업은 최신 `develop`에서 `{타입}/{이슈 번호}`로 분기한다. 예시는 `feat/42`, `fix/43`, `release/44`다. 번호를 임의로 정하지 않는다.
 - 변경 후 아래 검사를 실행한다. 테스트를 추가할 때는 실제 공급자 호출 없이 실행되는지 확인한다.
@@ -12,6 +12,10 @@ terraform fmt -check -recursive
 terraform init -backend=false -input=false -lockfile=readonly
 terraform validate
 terraform test
+terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
+terraform -chdir=bootstrap validate
+terraform -chdir=bootstrap test
+python3 -B scripts/test_init_state.py
 ```
 
 ## 실제 변경

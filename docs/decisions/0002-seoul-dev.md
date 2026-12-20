@@ -37,3 +37,7 @@ t4g.micro와 t3.micro는 모두 2 vCPU, 1 GiB다. [서울 요금과 ARM64 검증
 - 호스트를 잃으면 Terraform으로 재생성하고 EIP를 재연결한다. Caddy 인증서 데이터는 앱 재배포 중 보존하고 호스트 교체 시 복구 또는 재발급을 확인한다. 설정과 이미지를 다시 받아 같은 검사를 수행한다. 단일 가용 영역 장애 중에는 복구가 지연될 수 있다.
 - 정상적인 연동 부하에서 OOM이 한 번이라도 발생하거나 가용 메모리 128 MiB 미만이 5분 지속되면 원인을 점검한다. 누수·잘못된 제한을 배제해도 재현되면 증설한다. CPU 크레딧 고갈과 기동·응답 지연이 반복되면 CPU 기준 성능도 재검토한다.
 - [#7](https://github.com/roomaround/roomaround-iac/issues/7)에서 dev 인스턴스 타입을 입력으로 분리한다. t4g.micro에서 t4g.small로 변경할 때 [정지·재기동](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html)과 추가 비용을 승인받는다. plan에서 교체나 볼륨 삭제가 보이면 중단한다. 적용 뒤 EIP, SSM, Compose와 두 경로의 응답을 확인한다. 무중단 요구가 생기면 단일 서버 결정을 재검토한다.
+
+## 개발 서버 최초 구성 예외
+
+2026-12-21 · [한시적 실행 권한](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/21/design.md)을 사용한다. 지정한 개발 작업자 한 명에 한해 MFA 조건 없이 최대 4시간의 작업 창을 두고, 조회와 생성 역할을 분리한다. 운영 환경에는 적용하지 않는다. 첫 구성은 비용 태그 활성화와 알림 설정을 확인한 뒤 별도 승인으로 청구 보고서 확인 전에 시작했다. 반영 전 비용은 태그 기반 알림에서 빠질 수 있다.

@@ -88,3 +88,7 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 잠금 파일의 공급자와 버전 차이를 확인하고 [검증 명령](../README.md)을 다시 실행한다.
 
 [HashiCorp 스타일 가이드](https://developer.hashicorp.com/terraform/language/style), [S3 백엔드 설정](https://developer.hashicorp.com/terraform/language/backend/s3), [잠금 파일 관리](https://developer.hashicorp.com/terraform/language/files/dependency-lock)를 참고한다.
+
+## 서울 개발 서버 최초 구성
+
+상태 역할은 S3에만 사용한다. 앱 공급자의 별도 실행 역할과 최초 네트워크 구성 순서는 [서버 접근 절차](tasks/21/design.md)를 따른다.

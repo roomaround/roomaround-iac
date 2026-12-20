@@ -1,4 +1,8 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = { arn = "arn:aws:sts::000000000000:assumed-role/roomaround-dev-terraform/test" }
+  }
+}
 
 variables {
   aws_account_id = "000000000000"
@@ -32,4 +36,20 @@ run "reject_unknown_environment" {
   }
 
   expect_failures = [var.environment]
+}
+
+run "reject_dev_role_in_prod" {
+  command = plan
+  variables {
+    environment = "prod"
+  }
+  expect_failures = [data.aws_caller_identity.current]
+}
+
+run "reject_other_region" {
+  command = plan
+  variables {
+    aws_region = "us-east-1"
+  }
+  expect_failures = [var.aws_region]
 }

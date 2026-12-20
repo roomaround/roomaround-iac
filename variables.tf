@@ -14,6 +14,10 @@ variable "aws_region" {
   description = "인프라를 관리할 AWS 리전."
   default     = "ap-northeast-2"
   nullable    = false
+  validation {
+    condition     = var.aws_region == "ap-northeast-2"
+    error_message = "상태와 리소스는 서울 리전을 사용합니다."
+  }
 }
 
 variable "environment" {

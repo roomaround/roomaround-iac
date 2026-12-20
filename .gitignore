@@ -17,3 +17,6 @@ terraform.rc
 .idea/
 .DS_Store
 .venv-docs/
+
+.venv-state/
+__pycache__/

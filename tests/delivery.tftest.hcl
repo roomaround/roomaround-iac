@@ -117,11 +117,15 @@ run "runtime_credentials" {
       length(aws_iam_role_policy.runtime) == 2 &&
       alltrue([for scope, grant in aws_iam_role_policy.runtime :
         grant.role == "roomaround-dev-${scope}" &&
-        one(jsondecode(grant.policy).Statement) == {
+        one(jsondecode(grant.policy).Statement) == merge({
           Effect   = "Allow"
           Action   = "ssm:GetParameter"
           Resource = "arn:aws:ssm:ap-northeast-2:000000000000:parameter/roomaround/dev/${scope}/config"
-        }
+          }, scope == "api" ? {
+          Condition = { ArnEquals = {
+            "ec2:SourceInstanceArn" = "arn:aws:ec2:ap-northeast-2:000000000000:instance/i-00000000000000000"
+          } }
+        } : {})
       ]) &&
       jsondecode(aws_iam_role.actions["migrate"].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:job_workflow_ref"] == "roomaround/roomaround-be/.github/workflows/migrate-dev.yml@refs/heads/develop"
     )

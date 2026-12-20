@@ -1,10 +1,12 @@
 # 검증한 설정 버전을 개발 API 또는 일회성 이행 프로세스 하나에만 전달한다.
 import base64
+from contextlib import contextmanager
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -83,20 +85,67 @@ def fetch(scope, account, user, version):
     password = string(data["password"])
     if scope == "migrate":
         return {"FLYWAY_URL": url, "FLYWAY_USER": user, "FLYWAY_PASSWORD": password}
-    return {"SPRING_DATASOURCE_URL": url, "SPRING_DATASOURCE_USERNAME": user,
+    return {"ROOMAROUND_CONFIG_VERSION": version, "SPRING_DATASOURCE_URL": url, "SPRING_DATASOURCE_USERNAME": user,
             "SPRING_DATASOURCE_PASSWORD": password, "SPRING_PROFILES_ACTIVE": "dev",
             "ROOMAROUND_PROXY_ADDRESS": "172.28.0.2", "SPRING_APPLICATION_JSON": auth_json(data["auth"])}
 
 
-def restart(values, image, hostname):
-    with tempfile.TemporaryDirectory(dir=RUN) as tmp:
+def deployed():
+    def docker(*args):
+        return subprocess.run(["docker", *args], check=True, capture_output=True, timeout=10,
+                              env={"PATH": PATH, "HOME": "/root"}).stdout
+
+    ids = docker("ps", "-aq", "--no-trunc", "--filter", "label=com.docker.compose.project=roomaround",
+                 "--filter", "label=com.docker.compose.service=api").decode().split()
+    if not ids:
+        return None
+    require(len(ids) == 1 and re.fullmatch("[0-9a-f]{64}", ids[0]))
+    return json.loads(docker("container", "inspect", "--format", "{{json .Config}}", ids[0]))
+
+
+def check_baseline(expected, rotation_image):
+    active = deployed()
+    try:
+        version = (ROOT / "runtime-version").read_text()
+    except FileNotFoundError:
+        version = None
+    if active is None:
+        require(version is None and rotation_image is None)
+        return
+    env = unique([item.split("=", 1) for item in active["Env"]])
+    require(all(env.get(key) == value for key, value in expected.items()))
+    require(version is None or version == expected["ROOMAROUND_CONFIG_VERSION"])
+    if rotation_image:
+        require(version and active["Image"] == rotation_image)
+
+
+@contextmanager
+def defer_termination():
+    # 자식 실행과 필요한 복구, 임시 파일 정리가 끝난 뒤 종료 요청을 전달한다.
+    pending = []
+
+    def defer(signum, frame):
+        pending.append(signum)
+
+    previous = {sig: signal.signal(sig, defer) for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    if pending:
+        raise SystemExit(128 + pending[0])
+
+
+def restart(values, image, hostname, lock):
+    with tempfile.TemporaryDirectory(dir=RUN, prefix="roomaround-api-") as tmp:
         path = Path(tmp, "api.env")
         with open(path, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as file:
             for key, value in values.items():
                 file.write(f"{key}={value}\n")
         result = subprocess.run(["timeout", "-k", "5", "160", *COMPOSE, "up", "-d", "--no-deps", "--force-recreate",
                                "--pull", "never", "--wait", "--wait-timeout", "120", "api"],
-                              env={"PATH": PATH, "HOME": "/root", "ROOMAROUND_IMAGE": image,
+                              pass_fds=(lock.fileno(),), env={"PATH": PATH, "HOME": "/root", "ROOMAROUND_IMAGE": image,
                                    "ROOMAROUND_HOST": hostname, "ROOMAROUND_ENV_FILE": str(path)}, cwd=ROOT, capture_output=True)
         return result.returncode
 
@@ -110,8 +159,9 @@ def execute(scope, account, user, version, *args):
                                   ("LEGACY_WRITERS", "stopped")):
                 require(os.environ.get(key) == expected)
                 values[key] = expected
-        subprocess.run([str(ROOT / "scripts/dev_db.sh"), args[0]], check=True, capture_output=True,
-                       env={"PATH": PATH, **values}, cwd=ROOT, timeout=600)
+        with defer_termination():
+            subprocess.run([str(ROOT / "scripts/dev_db.sh"), args[0]], check=True, capture_output=True,
+                           env={"PATH": PATH, **values}, cwd=ROOT, timeout=600, start_new_session=True)
         return
     require(scope == "api" and len(args) in (2, 4))
     digest, hostname = args[:2]
@@ -121,8 +171,10 @@ def execute(scope, account, user, version, *args):
     image = f"{account}.dkr.ecr.{REGION}.amazonaws.com/roomaround-dev-api@{digest}"
     with open(RUN / "roomaround-runtime.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(not any(RUN.glob("roomaround-api-*")))
         current = fetch(scope, account, user, version)
         previous = fetch(scope, account, args[3], args[2]) if len(args) == 4 else None
+        check_baseline(previous or current, image if previous else None)
         if previous:
             def apple_key(values):
                 auth = json.loads(values["SPRING_APPLICATION_JSON"])["roomaround"]["auth"]
@@ -130,10 +182,19 @@ def execute(scope, account, user, version, *args):
 
             if apple_key(previous):
                 require(apple_key(current) == apple_key(previous))
-        if restart(current, image, hostname):
-            if previous and not restart(previous, image, hostname):
-                print("previous configuration restored", file=sys.stderr)
-            raise RuntimeError("deployment failed")
+        with defer_termination():
+            candidate = ROOT / "runtime-version.new"
+            candidate.write_text(version)
+            try:
+                if restart(current, image, hostname, lock):
+                    raise RuntimeError("deployment failed")
+                candidate.replace(ROOT / "runtime-version")
+            except (RuntimeError, OSError):
+                if previous and not restart(previous, image, hostname, lock):
+                    print("previous configuration restored", file=sys.stderr)
+                raise
+            finally:
+                candidate.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

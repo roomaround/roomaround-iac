@@ -16,11 +16,15 @@ resource "aws_iam_role_policy" "runtime" {
   name     = "read-dev-${each.key}"
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
+    Statement = [merge({
       Effect   = "Allow"
       Action   = "ssm:GetParameter"
       Resource = "arn:aws:ssm:ap-northeast-2:${var.runtime_account_id}:parameter/roomaround/dev/${each.key}/config"
-    }]
+      }, each.key == "api" ? {
+      Condition = { ArnEquals = {
+        "ec2:SourceInstanceArn" = "arn:aws:ec2:ap-northeast-2:${var.runtime_account_id}:instance/${var.instance_id}"
+      } }
+    } : {})]
   })
   depends_on = [data.aws_instance.api]
 }

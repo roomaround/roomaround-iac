@@ -31,6 +31,7 @@ python3 -B scripts/test_init_state.py
 | 작업 | 먼저 읽을 곳 |
 | --- | --- |
 | 개발 서버 기동과 복구 | [EC2 준비와 교체](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/7/design.md) |
+| Caddy 한 대로 HTTPS를 종료한다 | [ADR 0006](https://github.com/roomaround/roomaround-iac/wiki/ADR-0006)와 [실행 절차](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/10/design.md) |
 | 공급자 버전과 플랫폼 변경 | [버전 제약](https://github.com/roomaround/roomaround-iac/blob/develop/versions.tf)과 [Linux 체크섬 실패 사례](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/2026-12-12-provider-checksums.md) |
 | 계정 제한, 공통 태그, 환경 입력 변경 | [AWS 공급자](https://github.com/roomaround/roomaround-iac/blob/develop/providers.tf)와 [변수 검증](https://github.com/roomaround/roomaround-iac/blob/develop/variables.tf) |
 | 서버와 API 장애 신호를 따로 관측한다 | [ADR 0007](https://github.com/roomaround/roomaround-iac/wiki/ADR-0007)와 [실행 절차](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/11/design.md) |

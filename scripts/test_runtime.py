@@ -46,6 +46,7 @@ class Runtime(unittest.TestCase):
             path = Path(env["ROOMAROUND_ENV_FILE"])
             self.assertEqual(0o600, path.stat().st_mode & 0o777)
             self.assertEqual(0o700, path.parent.stat().st_mode & 0o777)
+            self.assertEqual(["timeout", "-k", "5", "160", "docker", "compose"], cmd[:6])
             self.assertIn("--force-recreate", cmd)
             self.assertIn("--wait", cmd)
             self.assertIn("compose.edge.yaml", cmd)
@@ -55,7 +56,7 @@ class Runtime(unittest.TestCase):
             self.assertNotIn("synthetic", repr((cmd, env)))
             self.assertNotIn("FLYWAY", path.read_text())
             seen.append((path, path.read_text()))
-            return runtime.subprocess.CompletedProcess(cmd, int(len(seen) == 1))
+            return runtime.subprocess.CompletedProcess(cmd, 124 if len(seen) == 1 else 0)
 
         self.run_command.side_effect = compose
         with self.assertRaises(RuntimeError):

@@ -60,7 +60,7 @@ def auth_json(auth):
 
 def aws(*args):
     result = subprocess.run(["aws", *args, "--region", REGION, "--output", "json", "--no-cli-pager"],
-                            check=True, capture_output=True, timeout=30)
+                            check=True, capture_output=True, timeout=15)
     return json.loads(result.stdout)
 
 
@@ -94,7 +94,7 @@ def restart(values, image, hostname):
         with open(path, "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as file:
             for key, value in values.items():
                 file.write(f"{key}={value}\n")
-        result = subprocess.run([*COMPOSE, "up", "-d", "--no-deps", "--force-recreate",
+        result = subprocess.run(["timeout", "-k", "5", "160", *COMPOSE, "up", "-d", "--no-deps", "--force-recreate",
                                "--pull", "never", "--wait", "--wait-timeout", "120", "api"],
                               env={"PATH": PATH, "HOME": "/root", "ROOMAROUND_IMAGE": image,
                                    "ROOMAROUND_HOST": hostname, "ROOMAROUND_ENV_FILE": str(path)}, cwd=ROOT, capture_output=True)

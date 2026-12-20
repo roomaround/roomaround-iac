@@ -4,7 +4,7 @@
 
 [![Verify](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml)
 
-[방방곳곳 API](https://github.com/roomaround/roomaround-be)의 AWS 인프라를 Terraform으로 관리합니다. 앱 루트와 [상태 버킷 관리](bootstrap/main.tf)를 분리합니다. [S3 백엔드](backend.tf)와 초기화 절차를 포함하며 실제 계정 적용 여부는 [작업 기록](docs/tasks/6/plan.md)에서 확인하세요.
+[방방곳곳 API](https://github.com/roomaround/roomaround-be)의 AWS 인프라를 Terraform으로 관리합니다. [개발 역할 관리](access/main.tf), 앱 루트와 [상태 버킷 관리](bootstrap/main.tf)를 분리합니다. [S3 백엔드](backend.tf)와 초기화 절차를 포함하며 실제 계정 적용 여부는 [작업 기록](docs/tasks/6/plan.md)에서 확인하세요.
 
 ## AWS 접근 없이 검증하기
 
@@ -18,6 +18,9 @@ terraform test
 terraform -chdir=bootstrap init -backend=false -input=false -lockfile=readonly
 terraform -chdir=bootstrap validate
 terraform -chdir=bootstrap test
+terraform -chdir=access init -backend=false -input=false -lockfile=readonly
+terraform -chdir=access validate
+terraform -chdir=access test
 python3 -B scripts/test_init_state.py
 ```
 

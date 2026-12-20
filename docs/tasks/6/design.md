@@ -7,3 +7,5 @@
 공유 버킷의 접두사만 나누면 목록 조회 범위와 버전 복구 권한을 실수로 공유하기 쉽다. 환경마다 전용 버킷 하나와 기본 작업 공간만 사용한다. 버킷의 실제 구분자는 외부에서 주입한다. 앱 역할은 현재 상태의 읽기·쓰기와 잠금 파일의 읽기·쓰기·삭제만 허용한다. 이전 버전 내용 조회와 복구는 별도 관리 경로에 남긴다.
 
 [Terraform S3 백엔드](https://developer.hashicorp.com/terraform/language/backend/s3)의 조건부 쓰기로 같은 키의 동시 변경을 차단한다. [S3 버전 관리](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html)는 잘못된 쓰기가 끝난 뒤의 복구 수단이다. 잠금과 복구를 별도로 검증한다.
+
+최초 개발 역할은 버킷 관리자가 자기 권한을 바꿀 수 없도록 별도의 access 루트에서 만든다. 두 역할의 신뢰 정책은 지정 사용자 한 명만 허용한다. 두 개발 역할에는 MFA 조건을 두지 않는다. 원본 자격 증명이 유출되면 상태가 노출되거나 변경될 수 있으므로 다른 환경으로 확대하지 않는다. 실행 역할에는 [권한 경계](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)를 설정한다. 버킷 관리자가 실행 역할의 인라인 정책을 수정해도 이 경계를 넘는 권한을 부여할 수 없다. 앱 인프라 권한을 추가할 때는 경계와 실제 정책을 함께 검토해야 한다.

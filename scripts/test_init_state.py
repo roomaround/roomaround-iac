@@ -106,15 +106,25 @@ class StateInitTest(unittest.TestCase):
 
     def test_remote_history(self):
         version = {"Key": "dev/terraform.tfstate", "IsLatest": True}
-        lock = {"Key": version["Key"] + ".tflock", "IsLatest": True}
-        for existing, history in ((False, {"Versions": [version]}), (False, {"DeleteMarkers": [version]}),
-                                  (True, {}), (True, {"Versions": [version, lock]})):
+        for history in ({"Versions": [version]}, {"DeleteMarkers": [version]}):
             self.aws.side_effect = [self.caller, self.location, self.versioning, history]
             with self.assertRaises(SystemExit):
-                init_state.initialize("app", existing)
+                init_state.initialize("app", False)
+            self.assertEqual(self.aws.call_args.args[-3:], ("--max-keys", "1", "--no-paginate"))
         self.run_tf.assert_not_called()
-        self.aws.side_effect = [self.caller, self.location, self.versioning, {"Versions": [version]}]
+
+    def test_existing_checks_current_objects_only(self):
+        state = {"ContentLength": 100}
+        for current, lock in ((None, None), ({"ContentLength": 0}, None), (state, {})):
+            self.aws.side_effect = [self.caller, self.location, self.versioning, current, lock]
+            with self.assertRaises(SystemExit):
+                init_state.initialize("app", True)
+        self.run_tf.assert_not_called()
+        self.aws.side_effect = [self.caller, self.location, self.versioning, state, None]
         init_state.initialize("app", True)
+        for call, suffix in zip(self.aws.call_args_list[-2:], ("", ".tflock")):
+            self.assertEqual(call.args[1], "head-object")
+            self.assertEqual(call.args[-1], "dev/terraform.tfstate" + suffix)
         self.run_tf.assert_called_once()
 
     def test_bootstrap_collision(self):

@@ -37,16 +37,17 @@ def check_remote(bucket, account, key, existing):
     owner = check_owner(bucket, account)
     require(aws("s3api", "get-bucket-versioning", *owner).get("Status") == "Enabled",
             "버킷 버전 관리가 필요합니다.")
-    history = aws("s3api", "list-object-versions", *owner, "--prefix", key)
-    versions = history.get("Versions", [])
     if not existing:
-        require(not versions and not history.get("DeleteMarkers"),
+        history = aws("s3api", "list-object-versions", *owner, "--prefix", key,
+                      "--max-keys", "1", "--no-paginate")
+        require(not history.get("Versions") and not history.get("DeleteMarkers"),
                 "상태 또는 잠금 이력이 있습니다. 원본과 이전 여부를 먼저 확인하세요.")
-    else:
-        require(any(v["Key"] == key and v["IsLatest"] for v in versions),
-                "현재 상태가 없거나 삭제됐습니다. 버전 복구 여부를 확인하세요.")
-        require(not any(v["Key"] == key + ".tflock" and v["IsLatest"] for v in versions),
-                "활성 잠금이 있습니다. 실행 중인 작업을 확인하세요.")
+        return
+    current = aws("s3api", "head-object", *owner, "--key", key, absent="404")
+    require(current and current.get("ContentLength", 0) > 0,
+            "현재 상태가 없거나 비어 있습니다. 버전 복구 여부를 확인하세요.")
+    require(aws("s3api", "head-object", *owner, "--key", key + ".tflock", absent="404") is None,
+            "활성 잠금이 있습니다. 실행 중인 작업을 확인하세요.")
 
 
 def check_local(path, bucket, account, role, existing):

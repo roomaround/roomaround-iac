@@ -52,7 +52,7 @@ resource "aws_cloudwatch_log_stream" "api" {
 resource "aws_iam_role_policy" "signals" {
   count = local.monitoring ? 1 : 0
   name  = "publish-dev-signals"
-  role  = aws_iam_role.api.name
+  role  = "roomaround-dev-api"
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

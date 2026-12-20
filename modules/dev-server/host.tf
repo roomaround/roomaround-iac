@@ -24,7 +24,7 @@ resource "aws_instance" "api" {
   subnet_id                   = aws_subnet.web.id
   associate_public_ip_address = false
   vpc_security_group_ids      = [aws_security_group.web.id]
-  iam_instance_profile        = aws_iam_instance_profile.api.name
+  iam_instance_profile        = "roomaround-dev-api"
   user_data                   = file("${path.module}/bootstrap.sh")
   user_data_replace_on_change = true
   tags                        = { Name = "roomaround-dev-api" }
@@ -37,12 +37,12 @@ resource "aws_instance" "api" {
     encrypted   = true
     volume_type = "gp3"
     volume_size = 20
-    tags = {
-      Name        = "roomaround-dev-root"
-      Project     = "roomaround"
-      Environment = "dev"
-      ManagedBy   = "terraform"
-    }
+  }
+  volume_tags = {
+    Name        = "roomaround-dev-root"
+    Project     = "roomaround"
+    Environment = "dev"
+    ManagedBy   = "terraform"
   }
 
   metadata_options {
@@ -52,5 +52,5 @@ resource "aws_instance" "api" {
     instance_metadata_tags      = "disabled"
   }
 
-  depends_on = [aws_iam_role_policy.session, aws_vpc_security_group_egress_rule.outbound]
+  depends_on = [aws_vpc_security_group_egress_rule.outbound]
 }

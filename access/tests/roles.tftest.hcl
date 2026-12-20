@@ -23,6 +23,9 @@ run "only_designated_operator" {
 }
 
 run "limited_to_dev" {
+  variables {
+    bootstrap_setup = true
+  }
   override_resource {
     target = aws_iam_policy.state_boundary
     values = { arn = "arn:aws:iam::000000000000:policy/roomaround-dev-state-boundary" }
@@ -34,6 +37,8 @@ run "limited_to_dev" {
   assert {
     condition = (
       aws_iam_role.terraform.permissions_boundary == aws_iam_policy.state_boundary.arn &&
+      contains(jsondecode(aws_iam_role_policy.manage_state.policy).Statement[0].Action, "s3:PutBucketPolicy") &&
+      contains(jsondecode(aws_iam_role_policy.manage_state.policy).Statement[0].Action, "s3:PutBucketVersioning") &&
       alltrue([for s in jsondecode(aws_iam_policy.state_boundary.policy).Statement :
         startswith(s.Resource, "arn:aws:s3:::roomaround-dev-tfstate-testonly0000") &&
         !strcontains(s.Resource, "*") &&
@@ -60,4 +65,29 @@ run "reject_account_wide_trust" {
     operator_arn = "arn:aws:iam::000000000000:root"
   }
   expect_failures = [var.operator_arn]
+}
+
+run "revoke_setup_before_state_write" {
+  command = plan
+  assert {
+    condition = (
+      alltrue([for required in ["s3:GetObjectVersion", "s3:PutObject"] :
+        anytrue([for s in jsondecode(aws_iam_role_policy.manage_state.policy).Statement :
+          s.Effect == "Allow" && contains(s.Action, required) &&
+          s.Resource == "arn:aws:s3:::roomaround-dev-tfstate-testonly0000/dev/terraform.tfstate"
+        ])
+      ]) &&
+      alltrue([for s in jsondecode(aws_iam_role_policy.manage_state.policy).Statement :
+        alltrue([for action in s.Action :
+          startswith(action, "s3:Get") || startswith(action, "s3:List") || action == "iam:GetRolePolicy" ||
+          (action == "s3:PutObject" && s.Resource == "arn:aws:s3:::roomaround-dev-tfstate-testonly0000/dev/terraform.tfstate" &&
+            try(s.Condition.StringLike["s3:x-amz-copy-source"] == [
+              "roomaround-dev-tfstate-testonly0000/dev/terraform.tfstate$${?}versionId=?*",
+              "/roomaround-dev-tfstate-testonly0000/dev/terraform.tfstate$${?}versionId=?*"
+          ], false))
+        ])
+      ])
+    )
+    error_message = "최초 구성 후에는 조회와 같은 키의 과거 버전 복구만 허용해야 합니다."
+  }
 }

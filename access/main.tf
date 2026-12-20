@@ -21,6 +21,13 @@ variable "environment" {
   }
 }
 
+variable "bootstrap_setup" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "승인된 최초 버킷 구성 중에만 사용하고 앱 초기화 전에 해제한다."
+}
+
 variable "operator_arn" {
   type      = string
   nullable  = false
@@ -117,23 +124,38 @@ resource "aws_iam_role_policy" "manage_state" {
     Statement = [
       {
         Effect = "Allow"
-        Action = [
-          "s3:CreateBucket", "s3:ListBucket", "s3:ListBucketVersions", "s3:GetBucket*",
+        Action = concat([
+          "s3:ListBucket", "s3:ListBucketVersions", "s3:GetBucket*",
           "s3:GetEncryptionConfiguration", "s3:GetLifecycleConfiguration", "s3:GetReplicationConfiguration",
-          "s3:GetAccelerateConfiguration", "s3:TagResource", "s3:ListTagsForResource",
+          "s3:GetAccelerateConfiguration", "s3:ListTagsForResource"
+          ], var.bootstrap_setup ? [
+          "s3:CreateBucket", "s3:TagResource",
           "s3:PutBucketTagging", "s3:PutBucketPublicAccessBlock", "s3:PutBucketOwnershipControls",
           "s3:PutEncryptionConfiguration", "s3:PutBucketVersioning", "s3:PutBucketPolicy"
-        ]
+        ] : [])
         Resource = local.bucket
       },
       {
         Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"]
+        Action   = ["s3:GetObject", "s3:GetObjectVersion"]
         Resource = local.state
       },
       {
         Effect   = "Allow"
-        Action   = ["iam:GetRolePolicy", "iam:PutRolePolicy"]
+        Action   = ["s3:PutObject"]
+        Resource = local.state
+        Condition = {
+          StringLike = {
+            "s3:x-amz-copy-source" = [
+              "${trimprefix(local.state, "arn:aws:s3:::")}$${?}versionId=?*",
+              "/${trimprefix(local.state, "arn:aws:s3:::")}$${?}versionId=?*"
+            ]
+          }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = var.bootstrap_setup ? ["iam:GetRolePolicy", "iam:PutRolePolicy"] : ["iam:GetRolePolicy"]
         Resource = aws_iam_role.terraform.arn
       }
     ]

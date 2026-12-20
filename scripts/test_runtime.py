@@ -49,6 +49,8 @@ class Runtime(unittest.TestCase):
             self.assertIn("--force-recreate", cmd)
             self.assertIn("--wait", cmd)
             self.assertIn("compose.edge.yaml", cmd)
+            self.assertIn("compose.tls.yaml", cmd)
+            self.assertIn("currentSchema=roomaround", path.read_text())
             self.assertEqual("api.example.org", env["ROOMAROUND_HOST"])
             self.assertNotIn("synthetic", repr((cmd, env)))
             self.assertNotIn("FLYWAY", path.read_text())
@@ -85,6 +87,9 @@ class Runtime(unittest.TestCase):
         self.assertEqual({"PATH", "FLYWAY_URL", "FLYWAY_USER", "FLYWAY_PASSWORD"},
                          set(self.run_command.call_args.kwargs["env"]))
         self.assertNotIn("FLYWAY_PASSWORD", runtime.os.environ)
+        url = self.run_command.call_args.kwargs["env"]["FLYWAY_URL"]
+        self.assertIn("sslmode=verify-full&sslrootcert=/opt/roomaround/db-ca.crt", url)
+        self.assertIn("currentSchema=roomaround", url)
 
     def test_reject(self):
         for scope in ["api", "migrate"]:

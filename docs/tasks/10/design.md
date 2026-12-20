@@ -12,7 +12,7 @@
 docker compose -p roomaround -f compose.edge.yaml up -d caddy
 ```
 
-앱 기동 전에는 루트에서 404, API에서는 502가 예상된다. 이후 같은 위치에 [백엔드 설정](https://github.com/roomaround/roomaround-be/blob/develop/compose.api.yaml)을 두고 같은 프로젝트 이름으로 -f compose.api.yaml -f compose.edge.yaml을 지정한다. 비밀값을 포함한 config 출력은 금지한다. API에는 호스트 포트가 없다. 경로는 현재 API에 필요한 영문, 숫자, 밑줄, 하이픈과 슬래시만 허용한다. 새 경로 형식을 도입하면 허용 규칙과 테스트를 함께 수정한다.
+앱 기동 전에는 루트에서 404, API에서는 502가 예상된다. 이후 같은 위치에 [백엔드 설정](https://github.com/roomaround/roomaround-be/blob/develop/compose.api.yaml)을 두고 같은 프로젝트 이름으로 [설정 주입 절차](../9/design.md)에 따라 -f compose.api.yaml -f compose.edge.yaml -f compose.tls.yaml을 지정한다. 전용 CA를 먼저 설치하고 API만 읽기 전용으로 연결한다. 비밀값을 포함한 config 출력은 금지한다. API에는 호스트 포트가 없다. 경로는 현재 API에 필요한 영문, 숫자, 밑줄, 하이픈과 슬래시만 허용한다. 새 경로 형식을 도입하면 허용 규칙과 테스트를 함께 수정한다.
 
 ## 검증과 복구
 

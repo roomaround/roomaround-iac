@@ -13,7 +13,8 @@ RUN = Path("/run")
 ROOT = Path("/opt/roomaround")
 REGION = "ap-northeast-2"
 PATH = "/usr/local/bin:/usr/bin:/bin"
-COMPOSE = ["docker", "compose", "-p", "roomaround", "-f", "compose.api.yaml", "-f", "compose.edge.yaml"]
+COMPOSE = ["docker", "compose", "-p", "roomaround", "-f", "compose.api.yaml", "-f", "compose.edge.yaml",
+           "-f", "compose.tls.yaml"]
 
 
 def require(condition):
@@ -78,7 +79,7 @@ def fetch(scope, account, user, version):
     host = data["host"]
     require(re.fullmatch(r"aws-[0-9]+-ap-northeast-2\.pooler\.supabase\.com", host))
     url = (f"jdbc:postgresql://{host}:5432/postgres?sslmode=verify-full"
-           "&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory")
+           "&sslrootcert=/opt/roomaround/db-ca.crt&currentSchema=roomaround&connectTimeout=10")
     password = string(data["password"])
     if scope == "migrate":
         return {"FLYWAY_URL": url, "FLYWAY_USER": user, "FLYWAY_PASSWORD": password}

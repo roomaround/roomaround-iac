@@ -1,6 +1,6 @@
 mock_provider "aws" {
   mock_data "aws_caller_identity" {
-    defaults = { arn = "arn:aws:sts::000000000000:assumed-role/roomaround-dev-terraform/test" }
+    defaults = { arn = "arn:aws:sts::000000000000:assumed-role/roomaround-dev-server-apply/test" }
   }
   mock_data "aws_ami" {
     defaults = { id = "ami-00000000000000000" }

@@ -27,7 +27,11 @@ terraform test
 | 계정 제한, 공통 태그, 환경 입력 변경 | [AWS 공급자](https://github.com/roomaround/roomaround-iac/blob/develop/providers.tf)와 [변수 검증](https://github.com/roomaround/roomaround-iac/blob/develop/variables.tf) |
 | 실제 AWS 리소스 추가 | [첫 리소스 도입 가이드](https://github.com/roomaround/roomaround-iac/blob/develop/docs/operations.md)와 [ADR 0001](https://github.com/roomaround/roomaround-iac/wiki/ADR-0001) |
 
-## 3. 실제 환경에 접근하기 전
+## 3. 서울 개발 서버 준비
+
+[ADR 0002](https://github.com/roomaround/roomaround-iac/wiki/ADR-0002)에서 개발 서버 사양, 접근 권한과 복구 기준을 확인하세요. 기존 Supabase를 유지하고 ARM64 t4g.micro 한 대에서 Caddy와 Spring Boot를 실행할 계획입니다. [서울 요금과 1 GiB 검증](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/5/design.md)에 비용 가정과 로컬 측정 범위를 정리했습니다.
+
+단일 서버 장애와 재기동 중에는 API가 중단됩니다. 메모리 부족이 재현되면 t4g.small을 검토합니다. 배포 실패 시 DB와 호환되는 이전 이미지로만 복구하세요. 공유 계정에서는 방방곳곳의 접근 역할과 상태를 분리합니다. 첫 유료 작업 전에 프로젝트 비용이 월 0달러를 초과할 때 담당자에게 이메일을 보내도록 준비하세요. [진행 기록](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/5/plan.md)에서 후속 검증 범위를 확인할 수 있습니다.
 
 `environment` 값은 리소스 태그에 쓰입니다. 이 값만 바꿔서는 Terraform 상태가 분리되지 않습니다. 대상 계정, 리전, 환경별 상태 키와 적용 권한을 따로 확인하세요. 공개 PR에는 상태 파일이나 plan 원문을 첨부하지 않습니다.
 

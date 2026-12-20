@@ -29,7 +29,7 @@ base="$HOME/.local/state/roomaround/dev/access"
 mkdir -p "$base"
 export TF_DATA_DIR="$base/data"
 terraform -chdir=access init -input=false -lockfile=readonly -backend-config="path=$base/terraform.tfstate"
-terraform -chdir=access plan -input=false -out="$base/roles.tfplan"
+terraform -chdir=access plan -input=false -var=bootstrap_setup=true -out="$base/roles.tfplan"
 ```
 
 역할 두 개와 실행 역할의 권한 경계, 관리 역할의 인라인 정책만 생성하는지 검토한다. 승인 후 같은 셸에서 저장한 plan을 적용하고 상태를 별도로 암호화해 백업한다. 사용자 권한을 변경하지 않는다. 역할을 사용하는 두 프로필은 각각 해당 역할과 승인된 원본 프로필을 지정한다. 개발 상태 역할에만 MFA 조건을 생략한다. 비용 태그 반영을 확인한 뒤 새 셸에서 버킷 관리 프로필로 전환한다.
@@ -45,6 +45,8 @@ python3 -B scripts/init_state.py bootstrap new
 ```
 
 - 부트스트랩에서는 기존 상태·버킷·인라인 정책이 없는지 확인한다. 사전 조회에 필요한 HeadBucket과 GetRolePolicy가 거부되면 진행하지 않는다. `terraform -chdir=bootstrap plan`에서 전용 버킷과 보호 설정, 해당 역할의 인라인 정책만 확인한다. 검토할 plan은 비공개 경로에 저장하고 승인 후 적용한다. 생성과 변경 직후 로컬 상태를 암호화해 별도 보관한다.
+- 최초 구성 직후 **앱 초기화 전에** 계정 관리자만 최초 준비에 쓴 access 경로와 프로필로 돌아가 `bootstrap_setup=false` 기본값으로 새 plan을 만든다. `aws_iam_role_policy.manage_state` 하나의 변경만 허용한다. 승인된 plan으로 관리 역할의 버킷 생성, 태그와 설정 편집, 역할 정책 쓰기 권한을 회수한다. 상태 파일을 다시 백업한다. 오류로 중단되면 관리 역할의 잔여 권한을 확인하고 앱 쓰기를 금지한다.
+- 회수 후 관리 역할과 앱 역할 양쪽의 실제 인라인 정책, 연결 정책과 앱 권한 경계를 승인본과 대조한다. 버킷 정책 전체가 승인된 두 Deny 문장과 동일한지 확인한다. 별도 Allow, 누락되거나 달라진 제한, 다른 권한 부여가 있으면 앱 쓰기를 중단한다. 버전 관리와 버킷 정책 변경, 역할 정책 편집 권한이 없어야 한다. 조회 외에는 [CopyObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html)로 동일한 상태 키의 버전을 복사할 때만 쓰기를 허용한다. IAM 전파와 권한 축소를 확인하고 별도 승인이 없는 한 초기 권한을 다시 열지 않는다.
 - 버전 관리 활성화 후 [AWS 권장 시간인 15분](https://docs.aws.amazon.com/AmazonS3/latest/userguide/manage-versioning-examples.html)을 기다린다. 관리 역할로 퍼블릭 차단 네 항목, 소유자 강제, AES256, TLS 정책과 버전 관리를 확인한다.
 - 앱 전용 프로필로 바꾼 뒤 아래 명령을 사용한다. S3 백엔드의 계정 허용 목록과 버킷 소유자, 서울 리전, 버전 관리, 기존 키와 잠금 이력을 확인한다. 초기화 과정에서도 상태가 쓰일 수 있다.
 
@@ -58,6 +60,7 @@ python3 -B scripts/init_state.py app new
 ## 잠금과 버전 복구
 
 - 앱 역할의 쓰기 대상은 상태와 같은 경로의 `.tflock` 두 객체뿐이다. 잠금 파일만 삭제할 수 있다. 같은 키를 쓰는 두 요청은 직렬화한다. 잠금 오류가 발생하면 소유자와 실행 상태부터 확인한다. `-lock=false`로 우회하지 않는다. 작업 종료와 소유자 확인 전에는 잠금을 강제로 해제하지 않는다.
+- 최초 실행이 중단돼 잠금 이력만 남아도 `new`로 우회하지 않는다. 상태와 잠금 키 각각의 모든 버전과 삭제 마커, 실행 중인 작업과 로컬 백업을 확인한다. 상태 이력이나 활성 잠금이 하나라도 있으면 기존 상태 복구 절차를 따른다. 잠금 이력만 있고 활성 잠금과 기존 리소스, 로컬 상태가 모두 없음을 담당자가 확인한 경우에만 별도 복구 승인을 받는다. 이력을 삭제하지 않고 동일한 계정 제한, 버킷과 키, 앱 역할로 격리된 새 작업 디렉터리에서 빈 상태를 초기화해 검증하고 원래 경로에서 `app existing`을 실행한다.
 - 실제 점검은 첫 앱 리소스 도입 전, 승인된 격리 대상에서 진행한다. Terraform 내장 `terraform_data`와 합성 출력만 사용한다. 첫 쓰기가 잠금을 유지하는 동안 두 번째 `plan -lock-timeout=0s`가 잠금 오류로 실패하고 해제 뒤 재시도가 성공하는지 확인한다. 운영에 시험 데이터를 쓰지 않는다.
 - 복구할 때 배포와 모든 쓰기를 중지한다. 버킷과 키, 실제 리소스, 계보(lineage)와 일련번호(serial), 최신 버전과 복구 대상 버전을 비교한다. 실패 당시의 `errored.tfstate`가 더 최신이면 이전 버전 복사를 중단하고 해당 상태로 복구할지 먼저 검토한다. 대조를 마친 로컬 상태와 백업은 저장소 밖의 암호화된 비공개 경로로 옮겨 보존한다. 이전 버전의 내용 조회와 복구는 승인된 관리 역할에서만 수행한다.
 - 활성 잠금이 없고 쓰기가 계속 차단된 상태임을 확인한 뒤 [이전 버전을 동일 키의 새 버전으로 복사](https://docs.aws.amazon.com/AmazonS3/latest/userguide/RestoringPreviousVersions.html)한다. 현재 버전과 잠금은 삭제하지 않는다. 복원본의 내용과 보존된 직전 버전을 확인하고 기존 plan을 폐기한다. `app existing`으로 재초기화한 뒤 새 plan에서 유실된 리소스와 의도하지 않은 교체가 없는지 확인한다. 상태 복원 자체로 AWS 리소스가 복구되지는 않는다.

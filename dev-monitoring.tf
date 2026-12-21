@@ -1,7 +1,8 @@
-# 운영자가 승인한 서울 dev 전용 알림 주제가 있어야 관측 리소스를 활성화한다.
+# 운영자가 승인한 서울 dev 전용 알림 주제 ARN으로 관측 리소스를 활성화한다.
 variable "dev_alarm_topic_arn" {
-  type    = string
-  default = null
+  description = "계정 관리자가 access에서 준비한 서울 dev 전용 SNS 주제 ARN."
+  type        = string
+  default     = null
   validation {
     condition = var.dev_alarm_topic_arn == null ? true : (
       var.environment == "dev" && var.dev_server != null &&

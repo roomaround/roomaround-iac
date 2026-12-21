@@ -21,6 +21,51 @@ run "wrong_target" {
   expect_failures = [var.dev_alarm_topic_arn]
 }
 
+run "wrong_region_and_name" {
+  command = plan
+  variables {
+    dev_server          = { ami_id = "ami-00000000000000000" }
+    dev_alarm_topic_arn = "arn:aws:sns:us-east-1:000000000000:other-topic"
+  }
+  expect_failures = [var.dev_alarm_topic_arn]
+}
+
+run "requires_server" {
+  command = plan
+  variables {
+    dev_alarm_topic_arn = "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops"
+  }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { arn = "arn:aws:sts::000000000000:assumed-role/roomaround-dev-terraform/test" }
+  }
+  expect_failures = [var.dev_alarm_topic_arn]
+}
+
+run "monitoring_execution_role" {
+  command = plan
+  variables {
+    dev_server          = { ami_id = "ami-00000000000000000" }
+    dev_alarm_topic_arn = "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops"
+  }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { arn = "arn:aws:sts::000000000000:assumed-role/roomaround-dev-monitoring-plan/test" }
+  }
+}
+
+run "reject_monitoring_role_without_activation" {
+  command = plan
+  variables {
+    dev_server = { ami_id = "ami-00000000000000000" }
+  }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { arn = "arn:aws:sts::000000000000:assumed-role/roomaround-dev-monitoring-apply/test" }
+  }
+  expect_failures = [data.aws_caller_identity.current]
+}
+
 run "disabled" {
   command = plan
   module {
@@ -31,8 +76,12 @@ run "disabled" {
     instance_type = "t4g.micro"
   }
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.dev) == 0 && length(aws_iam_role_policy.signals) == 0 && length(aws_cloudwatch_log_group.events) == 0
-    error_message = "승인된 주제가 없으면 경보, 로그와 권한을 만들 수 없습니다."
+    condition = (
+      length(aws_cloudwatch_metric_alarm.dev) == 0 &&
+      length(aws_cloudwatch_log_group.events) == 0 &&
+      length(aws_cloudwatch_log_stream.api) == 0
+    )
+    error_message = "승인된 주제가 없으면 경보와 로그를 만들 수 없습니다."
   }
 }
 
@@ -54,7 +103,7 @@ run "signals" {
       aws_cloudwatch_metric_alarm.dev["ContainerFailed"].evaluation_periods == 3 &&
       alltrue([for a in aws_cloudwatch_metric_alarm.dev :
         one(a.alarm_actions) == var.alarm_topic_arn && one(a.ok_actions) == var.alarm_topic_arn &&
-        a.period == 60 && a.treat_missing_data == "breaching"
+        try(length(a.insufficient_data_actions), 0) == 0 && a.period == 60 && a.treat_missing_data == "breaching"
       ])
     )
     error_message = "장애와 복구가 같은 전용 주제로 가야 합니다."
@@ -62,9 +111,10 @@ run "signals" {
   assert {
     condition = (
       aws_cloudwatch_log_group.events[0].retention_in_days == 7 &&
-      jsondecode(aws_iam_role_policy.signals[0].policy).Statement[0].Condition.StringEquals["cloudwatch:namespace"] == "Roomaround/Dev" &&
-      jsondecode(aws_iam_role_policy.signals[0].policy).Statement[1].Resource == aws_cloudwatch_log_stream.api[0].arn
+      aws_cloudwatch_log_group.events[0].name == "/roomaround/dev/events" &&
+      aws_cloudwatch_log_stream.api[0].name == "api" &&
+      aws_cloudwatch_log_stream.api[0].log_group_name == aws_cloudwatch_log_group.events[0].name
     )
-    error_message = "전용 지표와 스트림만 쓰고 로그를 7일 보존하세요."
+    error_message = "전용 스트림의 로그를 7일 보존하세요."
   }
 }

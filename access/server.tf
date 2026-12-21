@@ -24,6 +24,17 @@ variable "server_access" {
   }
 }
 
+variable "monitoring_topic_enabled" {
+  description = "계정 관리자가 전용 SNS 주제를 관리한다. 관측 작업 창을 닫은 뒤에도 유지한다."
+  type        = bool
+  default     = false
+  nullable    = false
+  validation {
+    condition     = !var.monitoring_topic_enabled || (var.server_access != null && !var.bootstrap_setup)
+    error_message = "초기 권한을 회수한 뒤 기존 서버의 전용 SNS 주제를 준비하세요."
+  }
+}
+
 variable "monitoring_access" {
   description = "기존 서버의 관측 리소스만 계획·적용할 한시적 작업 창."
   type        = object({ until = string })
@@ -31,9 +42,9 @@ variable "monitoring_access" {
   validation {
     condition = var.monitoring_access == null ? true : (
       can(timecmp(var.monitoring_access.until, "2026-01-01T00:00:00Z")) &&
-      var.server_access != null && !var.bootstrap_setup
+      var.server_access != null && !var.bootstrap_setup && var.monitoring_topic_enabled
     )
-    error_message = "기존 서버 역할을 유지하고 초기 권한을 회수한 상태에서 종료 시각을 지정하세요."
+    error_message = "기존 서버 역할을 유지하고 초기 권한을 회수한 뒤 전용 SNS 주제와 종료 시각을 지정하세요."
   }
 }
 
@@ -59,6 +70,27 @@ locals {
     for metric in ["StatusCheckFailed", "MemoryAvailableMiB", "DiskUsedPercent", "ContainerFailed"] :
     "arn:aws:cloudwatch:${local.region}:${var.aws_account_id}:alarm:roomaround-dev-${metric}"
   ]
+}
+
+resource "aws_sns_topic" "ops" {
+  count = var.monitoring_topic_enabled ? 1 : 0
+  name  = "roomaround-dev-ops"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "cloudwatch.amazonaws.com" }
+      Action    = "sns:Publish"
+      Resource  = local.monitoring_topic
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = var.aws_account_id }
+        ArnEquals    = { "aws:SourceArn" = local.monitoring_alarms }
+      }
+    }]
+  })
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_iam_role" "server" {
@@ -197,11 +229,6 @@ resource "aws_iam_role_policy" "write_monitoring" {
       Effect    = "Allow"
       Action    = "logs:CreateLogStream"
       Resource  = local.monitoring_stream
-      Condition = local.monitoring_regional
-      }, {
-      Effect    = "Allow"
-      Action    = ["sns:CreateTopic", "sns:SetTopicAttributes", "sns:TagResource"]
-      Resource  = local.monitoring_topic
       Condition = local.monitoring_regional
     }]
   })

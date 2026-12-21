@@ -9,7 +9,7 @@ run "default_off" {
   command = plan
   assert {
     condition = (
-      length(aws_iam_role.server) == 0 && length(aws_iam_role.api) == 0 &&
+      length(aws_sns_topic.ops) == 0 && length(aws_iam_role.server) == 0 && length(aws_iam_role.api) == 0 &&
       length(aws_iam_role.monitoring) == 0 && length(aws_iam_role_policy.read_monitoring) == 0 &&
       length(aws_iam_role_policy.write_monitoring) == 0 && length(aws_iam_role_policy.signals) == 0
     )
@@ -68,12 +68,14 @@ run "monitoring_window" {
   command = plan
   variables {
     server_access               = { until = "2026-01-01T00:00:00Z" }
+    monitoring_topic_enabled    = true
     monitoring_access           = { until = "2026-01-02T00:00:00Z" }
     monitoring_host_instance_id = "i-00000000000000000"
   }
   assert {
     condition = (
       toset(keys(aws_iam_role.monitoring)) == toset(["plan", "apply"]) &&
+      length(aws_sns_topic.ops) == 1 &&
       alltrue([for phase, role in aws_iam_role.monitoring :
         role.name == "roomaround-dev-monitoring-${phase}" &&
         one(jsondecode(role.assume_role_policy).Statement) == {
@@ -82,6 +84,17 @@ run "monitoring_window" {
         } &&
         aws_iam_role_policy.read_monitoring[phase].role == role.name &&
         aws_iam_role_policy.read_server["monitoring-${phase}"].role == role.name &&
+        one([for s in jsondecode(aws_iam_role_policy.read_monitoring[phase].policy).Statement : s
+          if anytrue([for a in flatten([s.Action]) : startswith(a, "sns:")])
+          ]) == {
+          Effect   = "Allow"
+          Action   = ["sns:GetTopicAttributes", "sns:ListTagsForResource", "sns:ListSubscriptionsByTopic"]
+          Resource = "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops"
+          Condition = {
+            DateLessThan = { "aws:CurrentTime" = var.monitoring_access.until }
+            StringEquals = { "aws:RequestedRegion" = "ap-northeast-2" }
+          }
+        } &&
         alltrue([for p in [aws_iam_role_policy.read_monitoring[phase], aws_iam_role_policy.read_server["monitoring-${phase}"]] :
           alltrue([for s in jsondecode(p.policy).Statement :
             s.Condition.DateLessThan["aws:CurrentTime"] == var.monitoring_access.until &&
@@ -104,15 +117,14 @@ run "monitoring_window" {
   }
   assert {
     condition = (
-      length(jsondecode(aws_iam_role_policy.write_monitoring[0].policy).Statement) == 5 &&
+      length(jsondecode(aws_iam_role_policy.write_monitoring[0].policy).Statement) == 4 &&
       alltrue([for s in jsondecode(aws_iam_role_policy.write_monitoring[0].policy).Statement :
         s.Effect == "Allow" && s.Condition.DateLessThan["aws:CurrentTime"] == var.monitoring_access.until &&
         s.Condition.StringEquals["aws:RequestedRegion"] == "ap-northeast-2"
       ]) &&
       toset(flatten([for s in jsondecode(aws_iam_role_policy.write_monitoring[0].policy).Statement : s.Action])) == toset([
         "cloudwatch:PutMetricAlarm", "cloudwatch:TagResource",
-        "logs:CreateLogGroup", "logs:PutRetentionPolicy", "logs:TagResource", "logs:CreateLogStream",
-        "sns:CreateTopic", "sns:SetTopicAttributes", "sns:TagResource"
+        "logs:CreateLogGroup", "logs:PutRetentionPolicy", "logs:TagResource", "logs:CreateLogStream"
       ]) &&
       toset(flatten([for s in jsondecode(aws_iam_role_policy.write_monitoring[0].policy).Statement : s.Resource])) == toset([
         "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-StatusCheckFailed",
@@ -120,8 +132,7 @@ run "monitoring_window" {
         "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-DiskUsedPercent",
         "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-ContainerFailed",
         "arn:aws:logs:ap-northeast-2:000000000000:log-group:/roomaround/dev/events",
-        "arn:aws:logs:ap-northeast-2:000000000000:log-group:/roomaround/dev/events:log-stream:api",
-        "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops"
+        "arn:aws:logs:ap-northeast-2:000000000000:log-group:/roomaround/dev/events:log-stream:api"
       ]) &&
       one([for s in jsondecode(aws_iam_role_policy.write_monitoring[0].policy).Statement :
         s.Condition["ForAllValues:StringEquals"]["cloudwatch:AlarmActions"] if s.Action == "cloudwatch:PutMetricAlarm"
@@ -130,7 +141,7 @@ run "monitoring_window" {
         s.Condition.Null["cloudwatch:AlarmActions"] if s.Action == "cloudwatch:PutMetricAlarm"
       ]) == "false"
     )
-    error_message = "쓰기 권한의 대상과 동작은 네 경보, 전용 SNS와 로그로 제한해야 합니다."
+    error_message = "쓰기 권한은 네 경보와 로그로 제한해야 합니다."
   }
 }
 
@@ -138,8 +149,31 @@ run "signals_after_window_closed" {
   command = plan
   variables {
     server_access               = { until = "2026-01-01T00:00:00Z" }
+    monitoring_topic_enabled    = true
     monitoring_access           = null
     monitoring_host_instance_id = "i-00000000000000000"
+  }
+  assert {
+    condition = (
+      length(aws_sns_topic.ops) == 1 &&
+      aws_sns_topic.ops[0].name == "roomaround-dev-ops" &&
+      one(jsondecode(aws_sns_topic.ops[0].policy).Statement) == {
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = "000000000000" }
+          ArnEquals = { "aws:SourceArn" = [
+            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-StatusCheckFailed",
+            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-MemoryAvailableMiB",
+            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-DiskUsedPercent",
+            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-ContainerFailed"
+          ] }
+        }
+      }
+    )
+    error_message = "관측 창을 닫아도 전용 주제와 같은 계정의 네 경보 발행 정책을 유지해야 합니다."
   }
   assert {
     condition = (
@@ -196,6 +230,23 @@ run "reject_monitoring_without_server" {
   expect_failures = [var.monitoring_access]
 }
 
+run "reject_topic_without_server" {
+  command = plan
+  variables {
+    monitoring_topic_enabled = true
+  }
+  expect_failures = [var.monitoring_topic_enabled]
+}
+
+run "reject_monitoring_without_topic" {
+  command = plan
+  variables {
+    server_access     = { until = "2026-01-01T00:00:00Z" }
+    monitoring_access = { until = "2026-01-01T00:00:00Z" }
+  }
+  expect_failures = [var.monitoring_access]
+}
+
 run "reject_monitoring_during_bootstrap" {
   command = plan
   variables {
@@ -209,8 +260,9 @@ run "reject_monitoring_during_bootstrap" {
 run "reject_long_monitoring_window" {
   command = plan
   variables {
-    server_access     = { until = "2026-01-01T00:00:00Z" }
-    monitoring_access = { until = "2099-01-01T00:00:00Z" }
+    server_access            = { until = "2026-01-01T00:00:00Z" }
+    monitoring_access        = { until = "2099-01-01T00:00:00Z" }
+    monitoring_topic_enabled = true
   }
   expect_failures = [aws_iam_role.monitoring]
 }

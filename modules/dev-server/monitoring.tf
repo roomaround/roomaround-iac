@@ -19,30 +19,6 @@ locals {
   }
 }
 
-resource "aws_sns_topic" "ops" {
-  count = local.monitoring ? 1 : 0
-  name  = "roomaround-dev-ops"
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "cloudwatch.amazonaws.com" }
-      Action    = "sns:Publish"
-      Resource  = var.alarm_topic_arn
-      Condition = {
-        StringEquals = { "aws:SourceAccount" = split(":", var.alarm_topic_arn)[4] }
-        ArnEquals = { "aws:SourceArn" = [
-          for metric in keys(local.alarms) :
-          "arn:aws:cloudwatch:ap-northeast-2:${split(":", var.alarm_topic_arn)[4]}:alarm:roomaround-dev-${metric}"
-        ] }
-      }
-    }]
-  })
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
 resource "aws_cloudwatch_metric_alarm" "dev" {
   for_each            = local.monitoring ? local.alarms : {}
   alarm_name          = "roomaround-dev-${each.key}"
@@ -55,8 +31,8 @@ resource "aws_cloudwatch_metric_alarm" "dev" {
   comparison_operator = each.value.comparison
   threshold           = each.value.threshold
   treat_missing_data  = "breaching"
-  alarm_actions       = [aws_sns_topic.ops[0].arn]
-  ok_actions          = [aws_sns_topic.ops[0].arn]
+  alarm_actions       = [var.alarm_topic_arn]
+  ok_actions          = [var.alarm_topic_arn]
 }
 
 resource "aws_cloudwatch_log_group" "events" {

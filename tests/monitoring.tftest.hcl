@@ -77,7 +77,7 @@ run "disabled" {
   }
   assert {
     condition = (
-      length(aws_sns_topic.ops) == 0 && length(aws_cloudwatch_metric_alarm.dev) == 0 &&
+      length(aws_cloudwatch_metric_alarm.dev) == 0 &&
       length(aws_cloudwatch_log_group.events) == 0 &&
       length(aws_cloudwatch_log_stream.api) == 0
     )
@@ -93,31 +93,6 @@ run "signals" {
     ami_id          = "ami-00000000000000000"
     instance_type   = "t4g.micro"
     alarm_topic_arn = "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops"
-  }
-  override_resource {
-    target = aws_sns_topic.ops[0]
-    values = { arn = "arn:aws:sns:ap-northeast-2:000000000000:roomaround-dev-ops" }
-  }
-  assert {
-    condition = (
-      aws_sns_topic.ops[0].name == "roomaround-dev-ops" &&
-      one(jsondecode(aws_sns_topic.ops[0].policy).Statement) == {
-        Effect    = "Allow"
-        Principal = { Service = "cloudwatch.amazonaws.com" }
-        Action    = "sns:Publish"
-        Resource  = var.alarm_topic_arn
-        Condition = {
-          StringEquals = { "aws:SourceAccount" = "000000000000" }
-          ArnEquals = { "aws:SourceArn" = [
-            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-ContainerFailed",
-            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-DiskUsedPercent",
-            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-MemoryAvailableMiB",
-            "arn:aws:cloudwatch:ap-northeast-2:000000000000:alarm:roomaround-dev-StatusCheckFailed"
-          ] }
-        }
-      }
-    )
-    error_message = "전용 주제는 동일 계정의 네 경보에서만 서비스 발행을 허용해야 합니다."
   }
   assert {
     condition = (

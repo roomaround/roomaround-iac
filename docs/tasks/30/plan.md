@@ -13,18 +13,19 @@
 
 ## 발견과 결정
 
-- #11의 주제는 이미 존재하는 외부 리소스를 전제로 했다. 총괄이 확인한 현재 경보, 로그 그룹과 전용 주제는 모두 0개다. 주제와 정책을 기존 모듈에 넣고 기존 경보와 연결했다. 주제에 구독은 지정하지 않는다.
+- #11의 주제는 이미 존재하는 외부 리소스를 전제로 했다. 총괄이 확인한 현재 경보, 로그 그룹과 전용 주제는 모두 0개다. 기존 경보는 계정 관리자가 준비한 주제 ARN을 참조한다. 주제에 구독은 지정하지 않는다.
 - 총괄 검토에서 한시 관측 적용 역할의 `iam:PutRolePolicy`가 대상 역할만 제한할 수 있고 인라인 정책의 내용은 제한할 수 없음을 지적했다. 아직 앱 상태에 없는 `publish-dev-signals`를 access의 계정 관리자 관리 대상으로 옮겼다. 관측 실행 역할에는 IAM 권한을 추가하지 않고 호스트의 신호 쓰기는 독립된 입력으로 유지한다.
+- 독립 보안 리뷰에서 한시 역할의 SNS 정책 변경으로 수임 만료 뒤에도 외부 구독·발행 위임이 남을 수 있음을 확인했다. 전용 주제와 정책을 access의 계정 관리자 관리 대상으로 이전하고 관측 실행 역할의 SNS 쓰기 권한을 제거했다. 주제는 독립 입력으로 유지한다.
 - 조회와 적용 역할은 기존 서버 조회 문장을 재사용하고 관측 기한을 따로 사용한다. 기존 서버의 생성 권한과 상태 역할은 그대로 둔다. AWS 권한으로 강제할 수 있는 범위 및 계획에서 별도로 확인할 속성을 [설계](design.md)에 정리했다.
 
 ## 검증 결과와 한계
 
 - `terraform fmt -check -recursive`, `git diff --check` 통과.
-- 앱, bootstrap, access 모두 AWS 자격 증명 없이 분리한 `TF_DATA_DIR`에서 `terraform init -backend=false -input=false -lockfile=readonly` 및 `terraform validate` 통과. 모의 공급자 `terraform test`는 각각 26, 5, 16건 통과. 초기 앱 모의 테스트의 미설정 알림 액션 값이 null인 경우를 검사에 반영해 재검증했다.
+- 앱, bootstrap, access 모두 AWS 자격 증명 없이 분리한 `TF_DATA_DIR`에서 `terraform init -backend=false -input=false -lockfile=readonly` 및 `terraform validate` 통과. 모의 공급자 `terraform test`는 각각 초기 26, 5, 16건, SNS 권한 분리 수정 후 26, 5, 18건 통과. 수정 검증에서는 유효하지 않은 주제 입력과 실행 역할 입력을 독립적으로 검사하고, 작업 창이 닫힐 때 주제 및 정책 유지, 정확한 SNS 조회 및 쓰기 권한 제거를 확인했다.
 - `python3 -B scripts/test_signals.py` 5건 통과. 서울 CLI 명령, 지표 값, 단일 로그 목적지 및 전송 실패 검사. `python3 -B scripts/test_init_state.py` 10건, `python3 -B scripts/test_runtime.py` 9건 통과.
 - 고정된 Markdown 파서 환경의 `scripts/test_check_docs.py` 6건 및 `scripts/check_docs.py` 문서·Wiki 생성 검사 통과.
 - macOS 로컬 환경에는 `systemd-analyze`가 없어 Linux 유닛 검증은 수행하지 않았다. 서비스·타이머 소스를 확인했으며 변경하지 않았다. 실제 AWS API, 백엔드 초기화, plan, apply, IAM 변경, SSM 명령, 수신 구독, 메시지 발행과 실제 경보 전이는 실행하지 않았다. 독립 리뷰 및 PR은 총괄 작업 범위다.
 
 ## 회고
 
-역할의 기한과 실행 중인 호스트에 필요한 장기 권한의 수명은 다르다. 호스트 권한은 계정 관리자만 다루고 승인된 인스턴스에 한정한다. 실제 적용 전 이름 충돌과 대상 리소스 목록을 재확인하고, 수신 승인 후 ALARM 및 OK가 같은 주제에서 전달되는지 검증한다.
+역할의 기한과 실행 중인 호스트에 필요한 장기 권한의 수명은 다르다. 호스트 권한과 전용 SNS 주제 정책은 계정 관리자가 관리한다. 호스트 권한은 승인된 인스턴스에 한정한다. 실제 적용 전 이름 충돌과 대상 리소스 목록을 재확인하고, 수신 승인 후 ALARM 및 OK가 같은 주제에서 전달되는지 검증한다.

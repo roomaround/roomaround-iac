@@ -21,28 +21,29 @@
 
 ## 권한과 수신 경계
 
-- 앱 루트의 기존 `dev_alarm_topic_arn` 입력으로 관측을 활성화한다. 승인한 계정의 서울 `roomaround-dev-ops` 표준 SNS 주제만 가능하다. 주제는 모듈이 관리하고 주제 정책은 `cloudwatch.amazonaws.com`에 `sns:Publish`, 같은 계정의 `aws:SourceAccount`, 네 경보의 정확한 `aws:SourceArn`을 허용한다. ALARM과 OK 동작만 해당 주제에 연결한다. Terraform은 이메일과 구독을 관리하지 않는다. SNS와 로그 그룹·스트림은 삭제 방지를 적용한다. [CloudWatch 알림과 주제 정책](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Notify_Users_Alarm_Changes.html)을 참조한다.
+- 앱 루트의 기존 `dev_alarm_topic_arn` 입력으로 관측을 활성화한다. 승인한 계정의 서울 `roomaround-dev-ops` 표준 SNS 주제만 가능하다. 계정 관리자는 `access`의 `monitoring_topic_enabled = true`로 주제와 정책을 먼저 관리하고, 주제 정책은 `cloudwatch.amazonaws.com`에 `sns:Publish`, 같은 계정의 `aws:SourceAccount`, 네 경보의 정확한 `aws:SourceArn`을 허용한다. 앱의 ALARM과 OK 동작은 계정 관리자가 확인한 ARN을 직접 참조한다. 전용 주제에는 삭제 방지를 적용하고 관측 역할의 작업 창과 독립적으로 유지한다. 앱의 로그 그룹·스트림에도 삭제 방지를 적용한다. Terraform은 이메일과 구독을 관리하지 않는다. [CloudWatch 알림과 주제 정책](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Notify_Users_Alarm_Changes.html)을 참조한다.
 - `access` 루트가 `monitoring_host_instance_id` 입력을 통해 기존 `roomaround-dev-api` 역할의 `publish-dev-signals` 인라인 정책을 관리한다. 정확한 인스턴스에서 발급한 EC2 자격 증명에 한해 서울 `Roomaround/Dev`의 `cloudwatch:PutMetricData`와 단일 스트림의 `logs:PutLogEvents`만 허용한다. 사용자 지표 API는 `Resource: *`에 네임스페이스를 조건으로 제한한다. IAM에서 지표 이름과 차원은 더 좁힐 수 없으므로 수집기 입력과 발행 지표 수를 확인한다. 로그 생성·조회, SNS 발행, 다른 역할 및 DB 접근 권한을 추가하지 않는다. 설정한 호스트 ID는 관측 작업 창의 만료와 독립적으로 보존한다. 최초 적용 전 정책이므로 앱 상태 이동은 필요 없으며 실제 상태에서 정책이 발견되면 중단한다. [CloudWatch 권한](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudwatch.html), [로그 권한](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html), [EC2 자격 증명 출처 조건](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-ec2-sourceinstancearn)을 참조한다.
-- `access`의 `monitoring_access.until`로 조회·적용 역할 `roomaround-dev-monitoring-plan`, `roomaround-dev-monitoring-apply`을 지정 사용자에게 최대 4시간 열 수 있다. 기존 `server_access` 입력을 보존하며 그 역할의 만료 시각과는 독립적이다. 초기 상태 구성 권한은 회수되어 있어야 한다. 수임과 모든 허용 문장에 같은 `DateLessThan`을 적용한다. 두 역할에 네트워크 생성, EC2 실행·수정, IAM 정책 작성·조회, SSM 명령, 상태 접근 권한을 부여하지 않는다. 작업 후 관측 기한을 과거로 앞당겨 기존 세션까지 닫고 호스트 정책은 유지한다. 기존 프로젝트의 한시적 개발 역할과 동일한 사용자 예외를 사용하므로 사용자 자격 증명과 관리 권한 통제가 전제된다. [IAM 조건](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html), [기존 서버 접근](../21/design.md)을 참조한다.
+- `access`의 `monitoring_access.until`로 조회·적용 역할 `roomaround-dev-monitoring-plan`, `roomaround-dev-monitoring-apply`을 지정 사용자에게 최대 4시간 열 수 있다. 기존 `server_access` 입력을 보존하며 그 역할의 만료 시각과는 독립적이다. 초기 상태 구성 권한을 회수하고 전용 주제의 관리 입력을 활성화해야 한다. 수임과 모든 허용 문장에 같은 `DateLessThan`을 적용한다. 두 역할에 네트워크 생성, EC2 실행·수정, IAM 정책 작성·조회, SNS 쓰기, SSM 명령, 상태 접근 권한을 부여하지 않는다. 작업 후 관측 기한을 과거로 앞당겨 기존 세션까지 닫고 주제와 호스트 정책은 유지한다. 기존 프로젝트의 한시적 개발 역할과 동일한 사용자 예외를 사용하므로 사용자 자격 증명과 관리 권한 통제가 전제된다. [IAM 조건](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html), [기존 서버 접근](../21/design.md)을 참조한다.
 
 | 역할 | 권한과 대상 |
 | --- | --- |
 | 조회 및 적용 공통 | 기존 서버의 EC2·네트워크 의존성 조회, 네 경보 조회·이력·태그, 지정 로그 그룹의 스트림과 태그 조회 및 `api` 스트림 이벤트 읽기, 지정 SNS 속성·태그·구독 목록 조회 |
 | 조회 및 적용 공통의 범위 예외 | 서울의 `ec2:Describe` 계열 일부, `logs:DescribeLogGroups`, `cloudwatch:GetMetricStatistics`는 리소스 ARN 제한을 지원하지 않아 `*`를 사용한다. 지정 리전과 기한으로 제한하며 승인 관측 대상만 질의한다. 기존 EC2 인스턴스 속성 조회의 소유 태그 조건도 유지한다. |
-| 적용 전용 | 정확한 4개 경보에 `PutMetricAlarm`, `TagResource`, 정확한 로그 그룹에 `CreateLogGroup`, `PutRetentionPolicy`, `TagResource`, 단일 스트림에 `CreateLogStream`, 정확한 SNS 주제에 `CreateTopic`, `SetTopicAttributes`, `TagResource` |
-| 계정 관리자 | 별도의 access 저장 plan으로 일곱 한시 역할·정책과 호스트 전용 인라인 정책을 검증·적용한다. 계정 관리 권한의 위임을 추가하지 않는다. |
+| 적용 전용 | 정확한 4개 경보에 `PutMetricAlarm`, `TagResource`, 정확한 로그 그룹에 `CreateLogGroup`, `PutRetentionPolicy`, `TagResource`, 단일 스트림에 `CreateLogStream` |
+| 계정 관리자 | 별도의 access 저장 plan으로 전용 SNS 주제와 정책, 일곱 한시 역할·정책 및 호스트 전용 인라인 정책을 검증·적용한다. 계정 관리 권한의 위임을 추가하지 않는다. |
 
-적용 역할의 `cloudwatch:AlarmActions`는 모든 동작을 전용 SNS ARN으로 제한하고 값 누락도 거부한다. EC2 정지·종료나 SSM 자동 작업을 경보 동작으로 지정할 수 없다. 경보 수동 상태 변경, 구독, 직접 SNS 발행과 리소스 삭제도 적용 역할에 허용하지 않는다. AWS는 `sns:SetTopicAttributes`의 정책 내용과 `logs:PutRetentionPolicy`의 기간 값을 IAM에서 직접 제한하지 않으므로 정확한 주제 정책과 7일 보존을 승인한 plan에서 확인해야 한다. 동일 이름의 기존 주제를 찾아낸 경우 생성 호출이 같은 주제를 반환할 수 있으므로 중단한다. 주제 정책을 쓰기 전의 기본 정책과 새 경보 초기 상태에서도 발송이 일어나지 않도록 구독이 없는 상태에서 먼저 설정한다. [경보 동작 조건](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/iam-cw-condition-keys-alarm-actions.html), [SNS 권한](https://docs.aws.amazon.com/service-authorization/latest/reference/list_sns.html), [CreateTopic](https://docs.aws.amazon.com/sns/latest/api/API_CreateTopic.html)을 참조한다.
+적용 역할의 `cloudwatch:AlarmActions`는 모든 동작을 전용 SNS ARN으로 제한하고 값 누락도 거부한다. EC2 정지·종료나 SSM 자동 작업을 경보 동작으로 지정할 수 없다. 경보 수동 상태 변경, 구독, 직접 SNS 발행과 리소스 삭제도 적용 역할에 허용하지 않는다. `sns:CreateTopic`과 `sns:SetTopicAttributes`의 정책 내용을 IAM에서 직접 제한할 수 없고 외부 구독·발행 위임이 역할의 만료 후에도 남을 수 있으므로 주제 생성 및 정책 변경 권한은 계정 관리자에게만 둔다. `logs:PutRetentionPolicy`의 기간 값도 IAM에서 직접 제한할 수 없으므로 7일 보존을 승인한 앱 plan에서 확인한다. 동일 이름의 기존 주제를 찾아낸 경우 생성 호출이 같은 주제를 반환할 수 있으므로 중단한다. 주제 정책을 쓰기 전의 기본 정책과 새 경보 초기 상태에서도 발송이 일어나지 않도록 구독이 없는 상태에서 먼저 설정한다. [경보 동작 조건](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/iam-cw-condition-keys-alarm-actions.html), [SNS 권한](https://docs.aws.amazon.com/service-authorization/latest/reference/list_sns.html), [CreateTopic](https://docs.aws.amazon.com/sns/latest/api/API_CreateTopic.html)을 참조한다.
 
 ## 승인 후 실제 실행 순서
 
 아래는 후속 승인용 범위다. 이번 작업에서 실행하지 않았다.
 
-1. 총괄과 계정 관리자가 서울, dev, 승인 계정, 기존 서버 ID·역할·상태 키·AMI·인스턴스 타입·배포 입력 및 태그를 실제 값과 대조한다. 기존 access 로컬 상태와 앱 S3 상태, 별도 상태 프로필을 보존하고 작업을 직렬화한다. 전용 SNS 주제, 로그 그룹·스트림, 네 경보와 인라인 정책의 이름 충돌 여부 및 사용자 지표의 동일 네임스페이스 사용 여부를 조회한다. 기존 리소스 또는 다른 발행자가 발견되면 중단한다. 입력과 계획 파일은 비공개로 보관한다.
-2. 계정 관리자는 `server_access`를 기존 승인 입력과 만료된 시각 그대로 유지하고 `monitoring_access.until`의 UTC 종료 시각을 현재부터 4시간 이내로 지정한다. access 루트에서 관리자가 별도 plan을 저장하고 다음 7개 생성만 확인한다. 기존 서버 정책의 기한 연장, 역할·프로필 변경이나 상태 권한 수정이 있으면 중단한다.
+1. 총괄과 계정 관리자가 서울, dev, 승인 계정, 기존 서버 ID·역할·상태 키·AMI·인스턴스 타입·배포 입력 및 태그를 실제 값과 대조한다. 기존 access 로컬 상태와 앱 S3 상태, 별도 상태 프로필을 보존하고 작업을 직렬화한다. 전용 SNS 주제, 로그 그룹·스트림, 네 경보와 인라인 정책의 이름 충돌 여부 및 사용자 지표의 동일 네임스페이스 사용 여부를 조회한다. 이전 앱 주소에 SNS 주제가 등록된 상태 또는 기존 리소스나 다른 발행자가 발견되면 중단한다. 입력과 계획 파일은 비공개로 보관한다.
+2. 계정 관리자는 `server_access`를 기존 승인 입력과 만료된 시각 그대로 유지하고 `monitoring_topic_enabled = true`와 `monitoring_access.until`의 UTC 종료 시각을 현재부터 4시간 이내로 지정한다. access 루트에서 관리자가 별도 plan을 저장하고 전용 SNS 주제 1개와 한시 역할·정책 7개, 합계 8개 생성만 확인한다. 주제 정책의 정확한 계정 및 네 경보 ARN을 확인하고 승인한 plan을 적용한 뒤 구독이 없는 상태와 주제 정책을 재확인한다. 기존 서버 정책의 기한 연장, 역할·프로필 변경이나 상태 권한 수정이 있으면 중단한다.
 
    | access 리소스 주소 | 기대 동작 |
    | --- | --- |
+   | `aws_sns_topic.ops[0]` | 생성 1 (주제와 정책) |
    | `aws_iam_role.monitoring["plan"]`, `aws_iam_role.monitoring["apply"]` | 생성 2 |
    | `aws_iam_role_policy.read_server["monitoring-plan"]`, `aws_iam_role_policy.read_server["monitoring-apply"]` | 생성 2 |
    | `aws_iam_role_policy.read_monitoring["plan"]`, `aws_iam_role_policy.read_monitoring["apply"]` | 생성 2 |
@@ -52,7 +53,6 @@
 
    | 단계 | 앱 루트 리소스 주소 | 기대 동작 |
    | --- | --- | --- |
-   | 기반 | `module.dev_server["dev"].aws_sns_topic.ops[0]` | 생성 1 (주제와 정책) |
    | 기반 | `module.dev_server["dev"].aws_cloudwatch_log_group.events[0]` | 생성 1 |
    | 기반 | `module.dev_server["dev"].aws_cloudwatch_log_stream.api[0]` | 생성 1 |
    | 경보 | `module.dev_server["dev"].aws_cloudwatch_metric_alarm.dev["StatusCheckFailed"]` | 생성 1 |
@@ -60,10 +60,10 @@
    | 경보 | `module.dev_server["dev"].aws_cloudwatch_metric_alarm.dev["DiskUsedPercent"]` | 생성 1 |
    | 경보 | `module.dev_server["dev"].aws_cloudwatch_metric_alarm.dev["ContainerFailed"]` | 생성 1 |
 
-   기반 3개와 경보 4개를 단계별로 계획한다. 경보 계획의 의존성에 기존 EC2, 네트워크와 AMI 데이터 조회가 포함될 수 있다. 생성 목록 외의 관리 리소스에 add/change/delete/replace가 있거나 계정·환경·권한이 다르면 중단한다. 계획과 달라진 상태 또는 코드가 있으면 다시 검토한다. 시간 창 내에 공급자 프로필만 적용 역할에 연결하고 STS를 재대조한 뒤 각 승인 plan을 적용한다. 첫 경보에서 서비스 연결 역할 같은 추가 IAM 권한을 요구하거나 공급자 조회가 권한 오류로 실패하면 중단하고 승인 범위를 다시 확인한다.
+   기반 2개와 경보 4개를 단계별로 계획한다. 경보 계획의 의존성에 기존 EC2, 네트워크와 AMI 데이터 조회가 포함될 수 있다. 생성 목록 외의 관리 리소스에 add/change/delete/replace가 있거나 계정·환경·권한이 다르면 중단한다. 계획과 달라진 상태 또는 코드가 있으면 다시 검토한다. 시간 창 내에 공급자 프로필만 적용 역할에 연결하고 STS를 재대조한 뒤 각 승인 plan을 적용한다. 첫 경보에서 서비스 연결 역할 같은 추가 IAM 권한을 요구하거나 공급자 조회가 권한 오류로 실패하면 중단하고 승인 범위를 다시 확인한다.
 4. 기반 적용 뒤 계정 관리자는 별도 access plan에 검증된 기존 `monitoring_host_instance_id`를 추가한다. `aws_iam_role_policy.signals[0]` 생성 1만 예상하며 기존 role/profile, 세션과 배포 정책, 만료된 서버 권한을 수정하지 않는다. 정책의 정확한 인스턴스 ARN, 네임스페이스, 서울 리전과 스트림을 검토한 뒤 계정 관리자만 적용한다. 관측 적용 역할에 IAM 편집 권한을 열지 않는다.
 5. 별도 호스트 작업 승인 후 [#11 설치 절차](../11/design.md)대로 수집 파일과 systemd 유닛을 root 소유로 설치한다. EC2 인스턴스 프로필의 자격 증명을 사용하는 AWS CLI v2, Docker, Python, 호스트 시각과 네트워크 접속을 확인한다. 개인 AWS 파일·환경 자격 증명을 두지 않는다. `systemctl daemon-reload`, `systemctl enable --now roomaround-signals.timer`와 timer의 실행 시각, `journalctl -u roomaround-signals.service`를 확인한다. API와 Caddy를 그대로 두고 최신 정상 지표와 로그의 상태 이벤트를 각각 확인한다. 승인한 경보 4개를 이어서 적용하고 정상 평가 후 모두 OK 상태인지 확인한다. 모든 경보가 정상이고 외부 구독자가 없는 것을 확인한 뒤 수신 절차를 진행한다.
-6. 적용과 검증이 종료되면 계정 관리자가 관측 만료 시각을 과거로 앞당긴다. 새로운 수임 및 기존 세션의 권한 만료를 확인한다. `monitoring_host_instance_id`와 앱 입력은 유지한다. 관측 역할 폐기가 필요하면 별도 검토로 역할·정책만 제거할 수 있다. `dev_alarm_topic_arn`을 null로 되돌리는 방법은 삭제 계획을 만들므로 복구 수단으로 사용하지 않는다.
+6. 적용과 검증이 종료되면 계정 관리자가 관측 만료 시각을 과거로 앞당긴다. 새로운 수임 및 기존 세션의 권한 만료를 확인한다. `monitoring_topic_enabled = true`, `monitoring_host_instance_id`와 앱 입력은 유지한다. 관측 역할 폐기가 필요하면 별도 검토로 역할·정책만 제거할 수 있다. `dev_alarm_topic_arn`을 null로 되돌리는 방법은 삭제 계획을 만들므로 복구 수단으로 사용하지 않는다.
 
 ## 수신, 실제 장애와 복구 검증
 

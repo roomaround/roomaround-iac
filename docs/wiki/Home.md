@@ -49,6 +49,6 @@ python3 -B scripts/test_init_state.py
 
 ## 4. 첫 변경 제출하기
 
-[기여 가이드](https://github.com/roomaround/roomaround-iac/blob/develop/CONTRIBUTING.md)에서 작업 유형을 확인하고 이 저장소의 이슈 번호로 브랜치를 만듭니다. 예를 들어 이슈 #42의 새 기능은 `feat/42`에서 작업합니다. 복잡한 변경은 [인수 조건](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/1/spec.md)부터 정하고, 여러 단계로 진행한다면 [계획 예시](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/1/plan.md)를 참고하세요.
+[기여 가이드](https://github.com/roomaround/roomaround-iac/blob/develop/CONTRIBUTING.md)에서 작업 유형을 확인하고 이 저장소의 이슈 번호로 브랜치를 만듭니다. 예를 들어 이슈 #42의 새 기능은 `feat/iac-42`에서 작업합니다. 복잡한 변경은 [인수 조건](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/1/spec.md)부터 정하고, 여러 단계로 진행한다면 [계획 예시](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/1/plan.md)를 참고하세요.
 
 [설계 결정과 작업 기록](https://github.com/roomaround/roomaround-iac/wiki/Records) · [작업 기록 작성법](https://github.com/roomaround/roomaround-iac/tree/develop/docs/tasks) · [CI 결과](https://github.com/roomaround/roomaround-iac/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-iac/blob/develop/docs/wiki/Home.md)

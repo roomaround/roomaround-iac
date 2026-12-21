@@ -7,7 +7,7 @@ reviews:
     drafts: false
     base_branches:
       - '^main$'
-      - '^release/[1-9][0-9]*$'
+      - '^release/(iac-)?[1-9][0-9]*$'
   path_instructions:
     - path: "**/*.tf"
       instructions: "리소스 교체나 삭제, 공개 접근, IAM 권한 확대, 상태 분리와 비용 영향을 확인하세요. 실제 plan이 없으면 예상과 관측을 구분하세요."

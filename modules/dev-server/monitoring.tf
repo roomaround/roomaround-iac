@@ -2,6 +2,10 @@
 variable "alarm_topic_arn" {
   type    = string
   default = null
+  validation {
+    condition     = var.alarm_topic_arn == null || can(regex("^arn:aws:sns:ap-northeast-2:[0-9]{12}:roomaround-dev-ops$", var.alarm_topic_arn))
+    error_message = "서울 dev 전용 SNS 주제 ARN을 지정하세요."
+  }
 }
 
 locals {
@@ -47,23 +51,4 @@ resource "aws_cloudwatch_log_stream" "api" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-resource "aws_iam_role_policy" "signals" {
-  count = local.monitoring ? 1 : 0
-  name  = "publish-dev-signals"
-  role  = "roomaround-dev-api"
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "cloudwatch:PutMetricData"
-      Resource  = "*"
-      Condition = { StringEquals = { "cloudwatch:namespace" = local.namespace } }
-      }, {
-      Effect   = "Allow"
-      Action   = "logs:PutLogEvents"
-      Resource = aws_cloudwatch_log_stream.api[0].arn
-    }]
-  })
 }

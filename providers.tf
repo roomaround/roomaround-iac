@@ -16,8 +16,11 @@ data "aws_caller_identity" "current" {
   lifecycle {
     postcondition {
       condition = var.environment == "dev" && var.dev_server != null ? anytrue([
-        for phase in ["plan", "apply"] :
-        startswith(self.arn, "arn:aws:sts::${var.aws_account_id}:assumed-role/roomaround-dev-server-${phase}/")
+        for role in concat(
+          ["roomaround-dev-server-plan", "roomaround-dev-server-apply"],
+          var.dev_alarm_topic_arn == null ? [] : ["roomaround-dev-monitoring-plan", "roomaround-dev-monitoring-apply"]
+        ) :
+        startswith(self.arn, "arn:aws:sts::${var.aws_account_id}:assumed-role/${role}/")
       ]) : startswith(self.arn, "arn:aws:sts::${var.aws_account_id}:assumed-role/roomaround-${var.environment}-terraform/")
       error_message = "계정과 환경에 맞는 전용 임시 역할을 사용하세요."
     }

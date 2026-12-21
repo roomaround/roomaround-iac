@@ -2,6 +2,10 @@
 variable "alarm_topic_arn" {
   type    = string
   default = null
+  validation {
+    condition     = var.alarm_topic_arn == null || can(regex("^arn:aws:sns:ap-northeast-2:[0-9]{12}:roomaround-dev-ops$", var.alarm_topic_arn))
+    error_message = "서울 dev 전용 SNS 주제 ARN을 지정하세요."
+  }
 }
 
 locals {
@@ -12,6 +16,30 @@ locals {
     MemoryAvailableMiB = { statistic = "Minimum", comparison = "LessThanThreshold", threshold = 128, periods = 5 }
     DiskUsedPercent    = { statistic = "Maximum", comparison = "GreaterThanOrEqualToThreshold", threshold = 85, periods = 5 }
     ContainerFailed    = { statistic = "Maximum", comparison = "GreaterThanThreshold", threshold = 0, periods = 3 }
+  }
+}
+
+resource "aws_sns_topic" "ops" {
+  count = local.monitoring ? 1 : 0
+  name  = "roomaround-dev-ops"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "cloudwatch.amazonaws.com" }
+      Action    = "sns:Publish"
+      Resource  = var.alarm_topic_arn
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = split(":", var.alarm_topic_arn)[4] }
+        ArnEquals = { "aws:SourceArn" = [
+          for metric in keys(local.alarms) :
+          "arn:aws:cloudwatch:ap-northeast-2:${split(":", var.alarm_topic_arn)[4]}:alarm:roomaround-dev-${metric}"
+        ] }
+      }
+    }]
+  })
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -27,8 +55,8 @@ resource "aws_cloudwatch_metric_alarm" "dev" {
   comparison_operator = each.value.comparison
   threshold           = each.value.threshold
   treat_missing_data  = "breaching"
-  alarm_actions       = [var.alarm_topic_arn]
-  ok_actions          = [var.alarm_topic_arn]
+  alarm_actions       = [aws_sns_topic.ops[0].arn]
+  ok_actions          = [aws_sns_topic.ops[0].arn]
 }
 
 resource "aws_cloudwatch_log_group" "events" {
@@ -47,23 +75,4 @@ resource "aws_cloudwatch_log_stream" "api" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-resource "aws_iam_role_policy" "signals" {
-  count = local.monitoring ? 1 : 0
-  name  = "publish-dev-signals"
-  role  = "roomaround-dev-api"
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "cloudwatch:PutMetricData"
-      Resource  = "*"
-      Condition = { StringEquals = { "cloudwatch:namespace" = local.namespace } }
-      }, {
-      Effect   = "Allow"
-      Action   = "logs:PutLogEvents"
-      Resource = aws_cloudwatch_log_stream.api[0].arn
-    }]
-  })
 }

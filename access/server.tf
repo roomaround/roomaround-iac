@@ -24,6 +24,19 @@ variable "server_access" {
   }
 }
 
+variable "monitoring_access" {
+  description = "기존 서버의 관측 리소스만 계획·적용할 한시적 작업 창."
+  type        = object({ until = string })
+  default     = null
+  validation {
+    condition = var.monitoring_access == null ? true : (
+      can(timecmp(var.monitoring_access.until, "2026-01-01T00:00:00Z")) &&
+      var.server_access != null && !var.bootstrap_setup
+    )
+    error_message = "기존 서버 역할을 유지하고 초기 권한을 회수한 상태에서 종료 시각을 지정하세요."
+  }
+}
+
 locals {
   enabled = var.server_access != null
   phases  = local.enabled ? toset(["plan", "apply"]) : toset([])
@@ -35,6 +48,17 @@ locals {
   tags    = { Project = "roomaround", Environment = "dev", ManagedBy = "terraform" }
   owned   = { for k, v in local.tags : "aws:ResourceTag/${k}" => v }
   create  = { for k, v in local.tags : "aws:RequestTag/${k}" => v }
+
+  monitoring_phases   = var.monitoring_access == null ? toset([]) : toset(["plan", "apply"])
+  monitoring_expiry   = { DateLessThan = { "aws:CurrentTime" = try(var.monitoring_access.until, null) } }
+  monitoring_regional = merge(local.monitoring_expiry, { StringEquals = { "aws:RequestedRegion" = local.region } })
+  monitoring_topic    = "arn:aws:sns:${local.region}:${var.aws_account_id}:roomaround-dev-ops"
+  monitoring_group    = "arn:aws:logs:${local.region}:${var.aws_account_id}:log-group:/roomaround/dev/events"
+  monitoring_stream   = "${local.monitoring_group}:log-stream:api"
+  monitoring_alarms = [
+    for metric in ["StatusCheckFailed", "MemoryAvailableMiB", "DiskUsedPercent", "ContainerFailed"] :
+    "arn:aws:cloudwatch:${local.region}:${var.aws_account_id}:alarm:roomaround-dev-${metric}"
+  ]
 }
 
 resource "aws_iam_role" "server" {
@@ -56,9 +80,17 @@ resource "aws_iam_role" "server" {
 }
 
 resource "aws_iam_role_policy" "read_server" {
-  for_each = local.phases
-  name     = "read-dev-server"
-  role     = aws_iam_role.server[each.key].name
+  # 상태를 새로 만들지 않고 EC2 경보의 의존 리소스를 조회할 수 있어야 한다.
+  for_each = merge(
+    { for phase in local.phases : phase => {
+      name = aws_iam_role.server[phase].name, expiry = local.expiry
+    } },
+    { for phase in local.monitoring_phases : "monitoring-${phase}" => {
+      name = aws_iam_role.monitoring[phase].name, expiry = local.monitoring_expiry
+    } }
+  )
+  name = "read-dev-server"
+  role = each.value.name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -74,12 +106,103 @@ resource "aws_iam_role_policy" "read_server" {
         "ec2:DescribeNetworkAcls", "ec2:DescribeDhcpOptions", "ec2:DescribeVpcBlockPublicAccessOptions"
       ]
       Resource  = "*"
-      Condition = merge(local.expiry, { StringEquals = { "aws:RequestedRegion" = local.region } })
+      Condition = merge(each.value.expiry, { StringEquals = { "aws:RequestedRegion" = local.region } })
       }, {
       Effect    = "Allow"
       Action    = "ec2:DescribeInstanceAttribute"
       Resource  = "${local.ec2}:instance/*"
-      Condition = merge(local.expiry, { StringEquals = local.owned })
+      Condition = merge(each.value.expiry, { StringEquals = local.owned })
+    }]
+  })
+}
+
+resource "aws_iam_role" "monitoring" {
+  for_each = local.monitoring_phases
+  name     = "roomaround-dev-monitoring-${each.key}"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow", Action = "sts:AssumeRole", Principal = { AWS = var.operator_arn }
+      Condition = local.monitoring_expiry
+    }]
+  })
+  lifecycle {
+    precondition {
+      condition     = timecmp(var.monitoring_access.until, timeadd(plantimestamp(), "4h")) <= 0
+      error_message = "관측 작업 창은 4시간 이내로 제한하세요."
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "read_monitoring" {
+  for_each = local.monitoring_phases
+  name     = "read-dev-monitoring"
+  role     = aws_iam_role.monitoring[each.key].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = ["cloudwatch:DescribeAlarms", "cloudwatch:DescribeAlarmHistory", "cloudwatch:ListTagsForResource"]
+      Resource  = local.monitoring_alarms
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = ["logs:DescribeLogGroups", "cloudwatch:GetMetricStatistics"]
+      Resource  = "*"
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = ["logs:DescribeLogStreams", "logs:ListTagsForResource"]
+      Resource  = local.monitoring_group
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = "logs:GetLogEvents"
+      Resource  = local.monitoring_stream
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = ["sns:GetTopicAttributes", "sns:ListTagsForResource", "sns:ListSubscriptionsByTopic"]
+      Resource  = local.monitoring_topic
+      Condition = local.monitoring_regional
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "write_monitoring" {
+  count = var.monitoring_access == null ? 0 : 1
+  name  = "write-dev-monitoring"
+  role  = aws_iam_role.monitoring["apply"].name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "cloudwatch:PutMetricAlarm"
+      Resource = local.monitoring_alarms
+      Condition = merge(local.monitoring_regional, {
+        "ForAllValues:StringEquals" = { "cloudwatch:AlarmActions" = [local.monitoring_topic] }
+        Null                        = { "cloudwatch:AlarmActions" = "false" }
+      })
+      }, {
+      Effect    = "Allow"
+      Action    = "cloudwatch:TagResource"
+      Resource  = local.monitoring_alarms
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = ["logs:CreateLogGroup", "logs:PutRetentionPolicy", "logs:TagResource"]
+      Resource  = local.monitoring_group
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = "logs:CreateLogStream"
+      Resource  = local.monitoring_stream
+      Condition = local.monitoring_regional
+      }, {
+      Effect    = "Allow"
+      Action    = ["sns:CreateTopic", "sns:SetTopicAttributes", "sns:TagResource"]
+      Resource  = local.monitoring_topic
+      Condition = local.monitoring_regional
     }]
   })
 }

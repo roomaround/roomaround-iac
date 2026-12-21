@@ -56,11 +56,17 @@ class Signals(unittest.TestCase):
     def test_send(self, run, *_):
         signals.collect()
         metrics, logs = run.call_args_list
-        self.assertIn("Roomaround/Dev", metrics.args[0])
+        self.assertEqual(["aws", "--region", "ap-northeast-2", "--no-cli-pager",
+                          "cloudwatch", "put-metric-data", "--namespace", "Roomaround/Dev",
+                          "--metric-data", "file:///dev/stdin"], metrics.args[0])
         self.assertEqual({"MemoryAvailableMiB": 128, "DiskUsedPercent": 85, "ContainerFailed": 1},
                          {m["MetricName"]: m["Value"] for m in json.loads(metrics.kwargs["input"])})
-        self.assertIn("/roomaround/dev/events", logs.args[0])
-        self.assertEqual("file:///dev/stdin", logs.args[0][-1])
+        self.assertEqual(["aws", "--region", "ap-northeast-2", "--no-cli-pager",
+                          "logs", "put-log-events", "--log-group-name", "/roomaround/dev/events",
+                          "--log-stream-name", "api", "--log-events", "file:///dev/stdin"], logs.args[0])
+        for call in (metrics, logs):
+            self.assertTrue(call.kwargs["check"])
+            self.assertEqual(15, call.kwargs["timeout"])
 
 
 if __name__ == "__main__":

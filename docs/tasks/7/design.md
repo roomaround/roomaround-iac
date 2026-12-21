@@ -15,6 +15,8 @@
 
 ## 기동과 장애 확인
 
+최초 생성 시 인스턴스와 서브넷 양쪽에서 공인 주소 자동 할당을 끈다. 고정 IP 연결 후에는 공급자가 인스턴스의 공인 주소를 자동 할당으로 읽어 교체를 계획할 수 있어 해당 속성만 변경 비교에서 제외한다. 배포 전후에 서브넷 자동 할당이 꺼져 있고 고정 IP의 연결 대상과 인스턴스의 실제 공인 주소가 일치하는지 확인한다. 고정 IP와 연결 리소스는 계속 Terraform으로 관리한다.
+
 1. SSM의 관리 대상 상태와 세션 연결을 확인한다. `cloud-init status --wait`, `systemctl is-enabled docker amazon-ssm-agent`, `sudo docker info`, `sudo docker compose version`을 확인한다. [Compose 플러그인](https://docs.docker.com/compose/install/linux/#install-the-plugin-manually)은 호스트 공통 경로에 설치한다. 버전 변경 시 ARM64 릴리즈와 SHA-256을 함께 갱신한다.
 2. 인스턴스에 EIP가 연결되어야 외부 패키지에 접근할 수 있다. 실패 시 라우팅과 보안 그룹, DNS, `/var/log/cloud-init-output.log`를 확인한다. 사용자 데이터는 재부팅만으로 다시 실행되지 않는다. 원인을 해결한 뒤 검토된 같은 [스크립트](../../../modules/dev-server/bootstrap.sh)를 SSM에서 관리자로 재실행한다.
 3. 재부팅하고 같은 주소로 SSM 재연결, Docker 자동 시작, 외부 HTTPS와 DB 연결, 컨테이너 실행, 외부에서 SSH와 앱 포트 차단을 확인한다. 앱의 DB 계정과 비밀값은 부팅 스크립트에 넣지 않는다.

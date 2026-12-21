@@ -41,7 +41,7 @@ python3 -B scripts/test_init_state.py
 
 ## 3. 서울 개발 서버 준비
 
-[ADR 0002](https://github.com/roomaround/roomaround-iac/wiki/ADR-0002)에서 개발 서버 사양, 접근 권한과 복구 기준을 확인하세요. 기존 Supabase를 유지하고 ARM64 t4g.micro 한 대에서 Caddy와 Spring Boot를 실행할 계획입니다. [서울 요금과 1 GiB 검증](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/5/design.md)에 비용 가정과 로컬 측정 범위를 정리했습니다.
+[ADR 0002](https://github.com/roomaround/roomaround-iac/wiki/ADR-0002)에서 개발 서버 사양, 접근 권한과 복구 기준을 확인하세요. 기존 Supabase를 유지하고 ARM64 t4g.micro 한 대에서 Caddy와 Spring Boot를 실행합니다. 2026-12-21 첫 배포에 성공했습니다. [개발 API](https://roomaround-dev.kro.kr)에서 HTTPS로 연결할 수 있습니다. [첫 배포 실행 기록](https://github.com/roomaround/roomaround-be/actions/runs/50652429360)을 참고하세요. [서울 요금과 1 GiB 검증](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/5/design.md)에 비용 가정과 로컬 측정 범위를 정리했습니다.
 
 단일 서버 장애와 재기동 중에는 API가 중단됩니다. 메모리 부족이 재현되면 t4g.small을 검토합니다. 배포 실패 시 DB와 호환되는 이전 이미지로만 복구하세요. 공유 계정에서는 방방곳곳의 접근 역할과 상태를 분리합니다. 첫 유료 작업 전에 프로젝트 비용이 월 0달러를 초과할 때 담당자에게 이메일을 보내도록 준비하세요. [진행 기록](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/5/plan.md)에서 후속 검증 범위를 확인할 수 있습니다.
 

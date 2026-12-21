@@ -29,6 +29,11 @@ resource "aws_instance" "api" {
   user_data_replace_on_change = true
   tags                        = { Name = "roomaround-dev-api" }
 
+  # EIP 연결 후 공급자가 공인 주소 유무를 true로 읽는다. 최초 할당은 위에서 끈다.
+  lifecycle {
+    ignore_changes = [associate_public_ip_address]
+  }
+
   credit_specification {
     cpu_credits = "standard"
   }

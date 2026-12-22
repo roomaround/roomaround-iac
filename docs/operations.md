@@ -92,3 +92,17 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 ## 서울 개발 서버 최초 구성
 
 상태 역할은 S3에만 사용한다. 앱 공급자의 별도 실행 역할과 최초 네트워크 구성 순서는 [서버 접근 절차](tasks/21/design.md)를 따른다.
+
+## 반복 개발 배포 문서 변경
+
+[백엔드 이슈 #100](https://github.com/roomaround/roomaround-be/issues/100)의 서버 배포는 기존 이미지와 SSM 실행 문서 계약을 사용한다. 초기 서버 구축용 server-plan/apply와 최대 4시간의 작업 창은 기존 절차대로 유지한다.
+
+계정 관리자가 access 루트에 기존 입력을 유지하면서 `delivery_access`를 추가한다. 현재 dev 상태 및 실제 인스턴스의 태그, 인스턴스 프로필, AMI, VPC, 루트 볼륨을 대조한 네 ID를 사용한다. 최초 계획에서는 delivery plan/apply 역할, 두 권한 상한 정책 및 두 연결만 생성해야 한다. 다른 기존 역할, 인스턴스, 정책 및 상태가 바뀌면 적용하지 않는다. 원래 상태와 승인된 입력은 비공개 경로에 보존한다.
+
+- `roomaround-dev-delivery-plan`은 앱 루트 전체 refresh에 필요한 EC2 Describe 조회, 지정 IAM 배포 역할과 GitHub OIDC 설정 조회, 기존 ECR 저장소와 SSM release 문서 조회만 수행한다. EC2가 리소스 수준 제한을 지원하는 속성 조회는 확인된 개별 ARN으로 제한하고, 목록 조회는 서울 리전으로 제한한다. IAM은 전역 서비스이므로 개별 계정의 ARN을 사용한다. 현재 OIDC URL 조회에 필요한 공급자 목록 조회만 계정 전체 범위다.
+- `roomaround-dev-delivery-apply`는 같은 읽기 권한과 `roomaround-dev-release` 문서의 UpdateDocument 및 UpdateDocumentDefaultVersion만 허용한다. 문서의 생성·삭제·외부 공유, 태그 편집, SendCommand, IAM 변경, 비밀 조회, ECR 게시, EC2 변경은 허용하지 않는다. 두 역할은 각각 읽기 또는 읽기와 문서 갱신 정책을 권한 상한과 부여 정책으로 함께 사용한다.
+- 지정된 기존 IAM 사용자 ARN만 수임한다. 역할의 최대 세션은 AWS의 최소 설정값인 1시간이고 반복 작업의 AWS 프로필은 `duration_seconds = 900`으로 요청한다. 키와 세션 토큰을 저장소에 남기지 않는다. 기존 S3 상태 역할을 백엔드에 유지하고 공급자의 `roomaround-dev-server` 프로필만 plan/apply에 맞는 정확한 delivery 역할로 매핑한다. 시작 전 STS 계정·역할, 서울 및 dev 상태 키를 확인한다.
+- IAM의 UpdateDocument 권한은 문서 내용 중 timeout 같은 개별 필드를 제한하지 못한다. 명령 내용이 변경된 문서는 배포 역할을 통해 호스트 실행에 영향을 줄 수 있다. 적용 권한 사용 전 승인된 커밋, 저장한 전체 plan의 대상·스키마·권한·변경 속성을 재확인한다. #100에서는 release 문서의 timeout 외 변경을 허용하지 않는다. 문서 갱신 직후 기본/최신 버전과 내용, 공유 대상, 실제 상태 일치를 다시 확인한다. 다른 변경을 적용할 때에는 별도 범위 검토를 거친다.
+- 이 역할로 호스트 관리 세션을 열 수 없다. 최초 실행기 교체는 승인된 최대 4시간의 별도 유지보수 접근으로 수행한다. 대상 개발 인스턴스와 지정 Session 문서만 허용하고 필요한 고정 실행 범위를 확인하며 작업 후 자체 세션 종료와 임시 수임 권한 회수를 검증한다.
+
+계정 관리자만 access 루트의 역할 및 정책을 변경한다. 역할이 필요하지 않게 되면 승인된 입력에서 delivery_access를 제거하는 새 계획을 검토하며 기존 server_access나 상태 역할의 권한은 유지한다.

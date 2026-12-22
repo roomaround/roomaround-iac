@@ -96,7 +96,12 @@ run "roles" {
       jsondecode(aws_iam_role_policy.deploy[0].policy).Statement[1].Resource == data.aws_instance.api[0].arn &&
       jsondecode(aws_iam_role_policy.deploy[0].policy).Statement[1].Condition.StringEquals["ssm:resourceTag/Project"] == "roomaround" &&
       jsondecode(aws_ssm_document.release.content).parameters.ImageDigest.allowedPattern == "^sha256:[0-9a-f]{64}$" &&
-      jsondecode(aws_ssm_document.release.content).parameters.ImageDigest.interpolationType == "ENV_VAR"
+      jsondecode(aws_ssm_document.release.content).parameters.ImageDigest.interpolationType == "ENV_VAR" &&
+      one(jsondecode(aws_ssm_document.release.content).mainSteps).inputs.timeoutSeconds == "840" &&
+      one(jsondecode(aws_ssm_document.release.content).mainSteps).inputs.runCommand == [
+        "set -eu",
+        "exec /usr/local/sbin/roomaround-deploy \"$SSM_ImageDigest\""
+      ]
     )
     error_message = "배포 대상은 지정 문서와 개발 인스턴스 하나뿐입니다."
   }

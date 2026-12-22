@@ -33,7 +33,7 @@ resource "aws_ssm_document" "release" {
       action = "aws:runShellScript"
       name   = "release"
       inputs = {
-        timeoutSeconds = "600"
+        timeoutSeconds = "840"
         runCommand = [
           "set -eu",
           "exec /usr/local/sbin/roomaround-deploy \"$SSM_ImageDigest\""

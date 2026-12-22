@@ -18,7 +18,8 @@ data "aws_caller_identity" "current" {
       condition = var.environment == "dev" && var.dev_server != null ? anytrue([
         for role in concat(
           ["roomaround-dev-server-plan", "roomaround-dev-server-apply"],
-          var.dev_alarm_topic_arn == null ? [] : ["roomaround-dev-monitoring-plan", "roomaround-dev-monitoring-apply"]
+          var.dev_alarm_topic_arn == null ? [] : ["roomaround-dev-monitoring-plan", "roomaround-dev-monitoring-apply"],
+          try(var.dev_delivery.instance_id, null) == null ? [] : ["roomaround-dev-delivery-plan", "roomaround-dev-delivery-apply"]
         ) :
         startswith(self.arn, "arn:aws:sts::${var.aws_account_id}:assumed-role/${role}/")
       ]) : startswith(self.arn, "arn:aws:sts::${var.aws_account_id}:assumed-role/roomaround-${var.environment}-terraform/")

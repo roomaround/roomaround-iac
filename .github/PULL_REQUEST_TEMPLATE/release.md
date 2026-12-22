@@ -4,7 +4,7 @@
 
 Refs #{릴리즈 이슈 번호}
 
-`release/{이슈 번호}` → `main` · 예정 태그 `iac-v{MAJOR}.{MINOR}.{PATCH}`
+`release/iac-{이슈 번호}` → `main` · 예정 태그 `iac-v{MAJOR}.{MINOR}.{PATCH}`
 
 <!-- 영향받는 서비스와 대상 환경, 리소스 변경 및 예상 중단 시간을 적습니다. -->
 

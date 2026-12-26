@@ -53,8 +53,10 @@ def auth_json(auth):
     if "apple-ios" in clients:
         keys.add("apple")
         apple = auth["apple"]
-        require(set(apple) == {"secrets", "key"} and set(apple["secrets"]) == {"ios"})
-        string(apple["secrets"]["ios"])
+        require(set(apple) == {"team-id", "key-id", "private-key", "key"})
+        for field in ("team-id", "key-id", "private-key"):
+            string(apple[field])
+        require(len(base64.b64decode(apple["private-key"], validate=True)) > 0)
         require(len(base64.b64decode(apple["key"], validate=True)) == 32)
     require(set(auth) == keys)
     return json.dumps({"roomaround": {"auth": auth}}, separators=(",", ":"))

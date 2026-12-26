@@ -8,7 +8,7 @@
 
 담당자가 보안 입력으로 서울에 두 표준 SecureString을 등록한다. 값은 이슈, 명령 인자, CI와 Terraform에 넣지 않는다. 두 JSON 모두 host, username, password만 공통으로 가진다. 서울 Supabase 세션 풀러의 5432 포트와 postgres DB를 사용한다. 승인된 서로 다른 전체 사용자 이름과 프로젝트를 외부 설정에서 대조한다. 앱의 DDL 거부와 이행 계정의 실제 권한, 전용 CA로 서버 인증서와 호스트 이름을 검증한다. 앱과 이행 실행기에 프로젝트 대시보드에서 검증한 공개 CA 인증서만 /opt/roomaround/db-ca.crt로 설치한다. 관리자 소유로 두고 컨테이너의 비특권 사용자가 읽을 수 있게 한다. 두 연결은 roomaround 스키마만 지정한다.
 
-앱 JSON에만 auth를 추가한다. [인증 설정](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/auth.md)의 clients, terms-version, privacy-version과 선택 사항인 google-presenters, Apple 사용 시 apple.secrets.ios와 apple.key를 중첩 객체로 지정한다. 줄바꿈, Spring 치환식과 앞뒤 공백은 금지한다. Apple 저장 키는 기존 토큰을 복호화해야 하므로 일반 비밀번호처럼 바꾸지 않는다.
+앱 JSON에만 auth를 추가한다. [인증 설정](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/auth.md)의 clients, terms-version, privacy-version과 선택 사항인 google-presenters, Apple 사용 시 apple.team-id, apple.key-id, apple.private-key(PEM 헤더·줄바꿈 없는 단일 행 Base64 PKCS#8 DER), apple.key(Base64 32바이트)를 중첩 객체로 지정한다. 줄바꿈, Spring 치환식과 앞뒤 공백은 금지한다. Apple 저장 키는 기존 토큰을 복호화해야 하므로 일반 비밀번호처럼 바꾸지 않는다.
 
 ## 실행 계약
 

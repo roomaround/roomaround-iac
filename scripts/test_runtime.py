@@ -42,7 +42,12 @@ class Runtime(unittest.TestCase):
             if self.role == "api":
                 data["username"] = "prior.test"
                 if "apple" in data["auth"]:
-                    data["auth"] = dict(data["auth"], apple={"key": "A" * 43 + "=", "secrets": {"ios": "id"}})
+                    data["auth"] = dict(data["auth"], apple={
+                        "team-id": "TEAM123456",
+                        "key-id": "KEY1234567",
+                        "private-key": "AAAA",
+                        "key": "A" * 43 + "=",
+                    })
         return {"Parameter": dict(Name=name, Type="SecureString", Version=int(version), Value=json.dumps(data))}
 
     def existing(self, user="prior.test", version="1"):
@@ -157,7 +162,23 @@ class Runtime(unittest.TestCase):
             runtime.auth_json(auth)
         auth["privacy-version"] = "2"
         auth["clients"]["apple-ios"] = "ios"
-        auth["apple"] = {"key": "B" * 42 + "A=", "secrets": {"ios": "id"}}
+        valid_apple = {
+            "team-id": "TEAM123456",
+            "key-id": "KEY1234567",
+            "private-key": "AAAA",
+            "key": "B" * 42 + "A=",
+        }
+        for bad_apple in [
+            {"key": "B" * 42 + "A=", "secrets": {"ios": "id"}},
+            {k: v for k, v in valid_apple.items() if k != "team-id"},
+            {k: v for k, v in valid_apple.items() if k != "key-id"},
+            {**valid_apple, "private-key": "not-base64!"},
+            {**valid_apple, "private-key": "AA\nAA"},
+        ]:
+            auth["apple"] = bad_apple
+            with self.assertRaises(ValueError):
+                runtime.auth_json(auth)
+        auth["apple"] = valid_apple
         self.existing()
         with self.assertRaises(ValueError):
             runtime.execute("api", ACCOUNT, "app.test", "2", DIGEST, "api.example.org", "1", "prior.test")

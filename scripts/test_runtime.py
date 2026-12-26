@@ -18,6 +18,8 @@ class Runtime(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.role = "api"
+        self.latest_version = "2"
+        self.latest_user = None
         self.config = dict(host="aws-0-ap-northeast-2.pooler.supabase.com", username="app.test",
                            password="synthetic$#", auth={"clients": {"google-ios": "id"},
                                                          "terms-version": "1", "privacy-version": "2"})
@@ -34,13 +36,20 @@ class Runtime(unittest.TestCase):
     def aws(self, service, *args):
         if service == "sts":
             return {"Arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/roomaround-dev-{self.role}/test"}
-        name, version = args[-1].split(":")
+        target = args[-1]
+        if ":" in target:
+            name, version = target.split(":")
+        else:
+            name, version = target, self.latest_version
         self.assertEqual(f"/roomaround/dev/{self.role}/config", name)
         data = dict(self.config)
+        if self.latest_user is not None:
+            data["username"] = self.latest_user
         if version == "1":
             data["password"] = "old"
             if self.role == "api":
-                data["username"] = "prior.test"
+                if self.latest_user is None:
+                    data["username"] = "prior.test"
                 if "apple" in data["auth"]:
                     data["auth"] = dict(data["auth"], apple={
                         "team-id": "TEAM123456",
@@ -235,6 +244,68 @@ class Runtime(unittest.TestCase):
             with patch.dict(self.config, bad), self.assertRaises((ValueError, KeyError)):
                 runtime.execute("api", ACCOUNT, "app.test", "2", DIGEST, "api.example.org")
         self.run_command.assert_not_called()
+
+    def test_latest_auto_transition(self):
+        self.latest_user = "app.test"
+        self.latest_version = "2"
+        new_digest = "sha256:" + "b" * 64
+        old_image = f"{ACCOUNT}.dkr.ecr.ap-northeast-2.amazonaws.com/roomaround-dev-api@{DIGEST}"
+        new_image = f"{ACCOUNT}.dkr.ecr.ap-northeast-2.amazonaws.com/roomaround-dev-api@{new_digest}"
+        self.existing("app.test", "1")
+        seen = []
+
+        def compose(cmd, env, **kwargs):
+            seen.append((env["ROOMAROUND_IMAGE"], Path(env["ROOMAROUND_ENV_FILE"]).read_text()))
+            return runtime.subprocess.CompletedProcess(cmd, 0)
+
+        self.run_command.side_effect = compose
+        runtime.execute("api", ACCOUNT, "app.test", "latest", new_digest, "api.example.org")
+        self.assertEqual("2", (self.root / "runtime-version").read_text())
+        self.assertEqual(1, len(seen))
+        self.assertEqual(new_image, seen[0][0])
+        self.assertIn("ROOMAROUND_CONFIG_VERSION=2", seen[0][1])
+        self.assertIn("PASSWORD=synthetic$#", seen[0][1])
+        self.assertNotEqual(old_image, seen[0][0])
+
+    def test_latest_apple_key_change_rejected(self):
+        self.latest_user = "app.test"
+        self.latest_version = "2"
+        new_digest = "sha256:" + "b" * 64
+        self.config["auth"]["clients"]["apple-ios"] = "ios"
+        self.config["auth"]["apple"] = {
+            "team-id": "TEAM123456",
+            "key-id": "KEY1234567",
+            "private-key": "AAAA",
+            "key": "B" * 42 + "A=",
+        }
+        self.existing("app.test", "1")
+        with self.assertRaises(ValueError):
+            runtime.execute("api", ACCOUNT, "app.test", "latest", new_digest, "api.example.org")
+        self.run_command.assert_not_called()
+
+    def test_latest_failure_restores_previous(self):
+        self.latest_user = "app.test"
+        self.latest_version = "2"
+        new_digest = "sha256:" + "b" * 64
+        old_image = f"{ACCOUNT}.dkr.ecr.ap-northeast-2.amazonaws.com/roomaround-dev-api@{DIGEST}"
+        new_image = f"{ACCOUNT}.dkr.ecr.ap-northeast-2.amazonaws.com/roomaround-dev-api@{new_digest}"
+        self.existing("app.test", "1")
+        seen = []
+
+        def compose(cmd, env, **kwargs):
+            seen.append((env["ROOMAROUND_IMAGE"], Path(env["ROOMAROUND_ENV_FILE"]).read_text()))
+            return runtime.subprocess.CompletedProcess(cmd, 1 if len(seen) == 1 else 0)
+
+        self.run_command.side_effect = compose
+        with self.assertRaises(RuntimeError):
+            runtime.execute("api", ACCOUNT, "app.test", "latest", new_digest, "api.example.org")
+        self.assertEqual(2, len(seen))
+        self.assertEqual(new_image, seen[0][0])
+        self.assertIn("ROOMAROUND_CONFIG_VERSION=2", seen[0][1])
+        self.assertEqual(old_image, seen[1][0])
+        self.assertIn("ROOMAROUND_CONFIG_VERSION=1", seen[1][1])
+        self.assertIn("PASSWORD=old", seen[1][1])
+        self.assertEqual("1", (self.root / "runtime-version").read_text())
 
 
 if __name__ == "__main__":

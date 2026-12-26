@@ -70,12 +70,20 @@ def aws(*args):
 
 def fetch(scope, account, user, version):
     require(scope in ("api", "migrate") and re.fullmatch("[0-9]{12}", account))
-    require(re.fullmatch("[1-9][0-9]*", version))
+    latest = scope == "api" and version == "latest"
+    require(latest or re.fullmatch("[1-9][0-9]*", version))
     arn = aws("sts", "get-caller-identity")["Arn"]
     require(arn.startswith(f"arn:aws:sts::{account}:assumed-role/roomaround-dev-{scope}/"))
     name = f"/roomaround/dev/{scope}/config"
-    p = aws("ssm", "get-parameter", "--with-decryption", "--name", f"{name}:{version}")["Parameter"]
-    require(p["Type"] == "SecureString" and p["Name"] == name and p["Version"] == int(version))
+    target = name if latest else f"{name}:{version}"
+    p = aws("ssm", "get-parameter", "--with-decryption", "--name", target)["Parameter"]
+    require(p["Type"] == "SecureString" and p["Name"] == name)
+    if latest:
+        require(isinstance(p["Version"], int) and not isinstance(p["Version"], bool) and p["Version"] >= 1)
+        resolved = str(p["Version"])
+    else:
+        require(p["Version"] == int(version))
+        resolved = version
     data = json.loads(p["Value"], object_pairs_hook=unique)
     require(set(data) == ({"host", "username", "password", "auth"} if scope == "api"
                           else {"host", "username", "password"}))
@@ -87,7 +95,7 @@ def fetch(scope, account, user, version):
     password = string(data["password"])
     if scope == "migrate":
         return {"FLYWAY_URL": url, "FLYWAY_USER": user, "FLYWAY_PASSWORD": password}
-    return {"ROOMAROUND_CONFIG_VERSION": version, "SPRING_DATASOURCE_URL": url, "SPRING_DATASOURCE_USERNAME": user,
+    return {"ROOMAROUND_CONFIG_VERSION": resolved, "SPRING_DATASOURCE_URL": url, "SPRING_DATASOURCE_USERNAME": user,
             "SPRING_DATASOURCE_PASSWORD": password, "SPRING_PROFILES_ACTIVE": "dev",
             "ROOMAROUND_PROXY_ADDRESS": "172.28.0.2", "SPRING_APPLICATION_JSON": auth_json(data["auth"])}
 
@@ -165,7 +173,7 @@ def execute(scope, account, user, version, *args):
             subprocess.run([str(ROOT / "scripts/dev_db.sh"), args[0]], check=True, capture_output=True,
                            env={"PATH": PATH, **values}, cwd=ROOT, timeout=600, start_new_session=True)
         return
-    require(scope == "api" and len(args) in (2, 4))
+    require(scope == "api" and len(args) in (2, 4, 5))
     digest, hostname = args[:2]
     require(len(hostname) <= 253 and re.fullmatch(
         r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", hostname))
@@ -175,8 +183,30 @@ def execute(scope, account, user, version, *args):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         require(not any(RUN.glob("roomaround-api-*")))
         current = fetch(scope, account, user, version)
-        previous = fetch(scope, account, args[3], args[2]) if len(args) == 4 else None
-        check_baseline(previous or current, image if previous else None)
+        resolved = current["ROOMAROUND_CONFIG_VERSION"]
+        previous = None
+        previous_image = image
+        if len(args) in (4, 5):
+            require(re.fullmatch("[1-9][0-9]*", args[2]))
+            previous = fetch(scope, account, args[3], args[2])
+            if len(args) == 5:
+                require(re.fullmatch("sha256:[0-9a-f]{64}", args[4]))
+                previous_image = f"{account}.dkr.ecr.{REGION}.amazonaws.com/roomaround-dev-api@{args[4]}"
+            check_baseline(previous, previous_image)
+        elif version == "latest":
+            try:
+                running_version = (ROOT / "runtime-version").read_text().strip()
+            except FileNotFoundError:
+                running_version = None
+            if running_version and running_version != resolved:
+                previous = fetch(scope, account, user, running_version)
+                active = deployed()
+                check_baseline(previous, None)
+                previous_image = active["Image"] if active else image
+            else:
+                check_baseline(current, None)
+        else:
+            check_baseline(current, None)
         if previous:
             def apple_key(values):
                 auth = json.loads(values["SPRING_APPLICATION_JSON"])["roomaround"]["auth"]
@@ -186,13 +216,13 @@ def execute(scope, account, user, version, *args):
                 require(apple_key(current) == apple_key(previous))
         with defer_termination():
             candidate = ROOT / "runtime-version.new"
-            candidate.write_text(version)
+            candidate.write_text(resolved)
             try:
                 if restart(current, image, hostname, lock):
                     raise RuntimeError("deployment failed")
                 candidate.replace(ROOT / "runtime-version")
             except (RuntimeError, OSError):
-                if previous and not restart(previous, image, hostname, lock):
+                if previous and not restart(previous, previous_image, hostname, lock):
                     print("previous configuration restored", file=sys.stderr)
                 raise
             finally:

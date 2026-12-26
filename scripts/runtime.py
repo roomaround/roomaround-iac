@@ -70,7 +70,7 @@ def aws(*args):
 
 def fetch(scope, account, user, version):
     require(scope in ("api", "migrate") and re.fullmatch("[0-9]{12}", account))
-    latest = version == "latest"
+    latest = scope == "api" and version == "latest"
     require(latest or re.fullmatch("[1-9][0-9]*", version))
     arn = aws("sts", "get-caller-identity")["Arn"]
     require(arn.startswith(f"arn:aws:sts::{account}:assumed-role/roomaround-dev-{scope}/"))
@@ -173,7 +173,7 @@ def execute(scope, account, user, version, *args):
             subprocess.run([str(ROOT / "scripts/dev_db.sh"), args[0]], check=True, capture_output=True,
                            env={"PATH": PATH, **values}, cwd=ROOT, timeout=600, start_new_session=True)
         return
-    require(scope == "api" and len(args) in (2, 4))
+    require(scope == "api" and len(args) in (2, 4, 5))
     digest, hostname = args[:2]
     require(len(hostname) <= 253 and re.fullmatch(
         r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", hostname))
@@ -186,9 +186,13 @@ def execute(scope, account, user, version, *args):
         resolved = current["ROOMAROUND_CONFIG_VERSION"]
         previous = None
         previous_image = image
-        if len(args) == 4:
+        if len(args) in (4, 5):
+            require(re.fullmatch("[1-9][0-9]*", args[2]))
             previous = fetch(scope, account, args[3], args[2])
-            check_baseline(previous, image)
+            if len(args) == 5:
+                require(re.fullmatch("sha256:[0-9a-f]{64}", args[4]))
+                previous_image = f"{account}.dkr.ecr.{REGION}.amazonaws.com/roomaround-dev-api@{args[4]}"
+            check_baseline(previous, previous_image)
         elif version == "latest":
             try:
                 running_version = (ROOT / "runtime-version").read_text().strip()

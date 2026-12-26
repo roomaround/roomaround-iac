@@ -307,6 +307,64 @@ class Runtime(unittest.TestCase):
         self.assertIn("PASSWORD=old", seen[1][1])
         self.assertEqual("1", (self.root / "runtime-version").read_text())
 
+    def test_five_arg_rollback(self):
+        self.latest_user = "app.test"
+        new_digest = "sha256:" + "b" * 64
+        old_image = f"{ACCOUNT}.dkr.ecr.ap-northeast-2.amazonaws.com/roomaround-dev-api@{DIGEST}"
+        new_image = f"{ACCOUNT}.dkr.ecr.ap-northeast-2.amazonaws.com/roomaround-dev-api@{new_digest}"
+        # Start from (NEW, v2) and roll back to (OLD, v1)
+        values = runtime.fetch("api", ACCOUNT, "app.test", "2")
+        self.active = {"Env": [f"{k}={v}" for k, v in values.items()], "Image": new_image}
+        (self.root / "runtime-version").write_text("2")
+        seen = []
+
+        def compose(cmd, env, **kwargs):
+            seen.append((env["ROOMAROUND_IMAGE"], Path(env["ROOMAROUND_ENV_FILE"]).read_text()))
+            return runtime.subprocess.CompletedProcess(cmd, 0)
+
+        self.run_command.side_effect = compose
+        runtime.execute("api", ACCOUNT, "app.test", "1", DIGEST, "api.example.org", "2", "app.test", new_digest)
+        self.assertEqual("1", (self.root / "runtime-version").read_text())
+        self.assertEqual(1, len(seen))
+        self.assertEqual(old_image, seen[0][0])
+        self.assertIn("ROOMAROUND_CONFIG_VERSION=1", seen[0][1])
+
+        # Failure on 5-arg rollback restores (NEW, v2)
+        (self.root / "runtime-version").write_text("2")
+        seen.clear()
+
+        def fail_then_ok(cmd, env, **kwargs):
+            seen.append((env["ROOMAROUND_IMAGE"], Path(env["ROOMAROUND_ENV_FILE"]).read_text()))
+            return runtime.subprocess.CompletedProcess(cmd, 1 if len(seen) == 1 else 0)
+
+        self.run_command.side_effect = fail_then_ok
+        with self.assertRaises(RuntimeError):
+            runtime.execute("api", ACCOUNT, "app.test", "1", DIGEST, "api.example.org", "2", "app.test", new_digest)
+        self.assertEqual(2, len(seen))
+        self.assertEqual(old_image, seen[0][0])
+        self.assertEqual(new_image, seen[1][0])
+        self.assertIn("ROOMAROUND_CONFIG_VERSION=2", seen[1][1])
+        self.assertEqual("2", (self.root / "runtime-version").read_text())
+
+    def test_latest_scope_and_prev_version_validation(self):
+        self.role = "migrate"
+        del self.config["auth"]
+        self.config["username"] = "migration.test"
+        with self.assertRaises(ValueError):
+            runtime.fetch("migrate", ACCOUNT, "migration.test", "latest")
+        self.role = "api"
+        self.config["username"] = "app.test"
+        self.config["auth"] = {"clients": {"google-ios": "id"}, "terms-version": "1", "privacy-version": "2"}
+        self.latest_user = "app.test"
+        new_digest = "sha256:" + "b" * 64
+        with self.assertRaises(ValueError):
+            runtime.execute("api", ACCOUNT, "app.test", "2", DIGEST, "api.example.org", "latest", "app.test")
+        with self.assertRaises(ValueError):
+            runtime.execute("api", ACCOUNT, "app.test", "1", DIGEST, "api.example.org", "2", "app.test", "bad")
+        with self.assertRaises(ValueError):
+            runtime.execute("api", ACCOUNT, "app.test", "1", DIGEST, "api.example.org", "latest", "app.test", new_digest)
+        self.run_command.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
